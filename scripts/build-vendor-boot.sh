@@ -16,6 +16,7 @@ PROJECT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 PAYLOAD="$PROJECT/kernel/vendor_boot/piano-vendor-boot-1.0.payload"
 OUT=${1:-"$PROJECT/out/vendor_boot-known-good.img"}
 PARTITION_SIZE=100663296
+PAYLOAD_SHA256=7ccf0cd268c5807427b755660a0e5f5c85982f053638cfe84adc3f4534eadc7f
 
 [[ -f $PAYLOAD ]] || { echo "missing $PAYLOAD" >&2; exit 1; }
 
@@ -40,6 +41,6 @@ fi
 echo "built $OUT ($(stat -c%s "$OUT") bytes)"
 PAYLOAD_SHA=$(head -c 1142784 "$OUT" | sha256sum | cut -d' ' -f1)
 echo "载荷 sha256: $PAYLOAD_SHA"
-echo "预期载荷:    7ccf0cd268c5807427b755660a0e5f5ca43d1c92a4d9a2c8d0e0f0b0d1b0a5f9（前缀 7ccf0cd2 即可）"
+echo "预期载荷:    $PAYLOAD_SHA256"
 # 整分区 sha 会因 avbtool 每次生成新 salt 而不同；比对依据是载荷 sha 与 header 字段。
-[[ ${PAYLOAD_SHA:0:8} == 7ccf0cd2 ]] || { echo '载荷与预期不符，停下' >&2; exit 1; }
+[[ $PAYLOAD_SHA == "$PAYLOAD_SHA256" ]] || { echo '载荷与预期不符，停下' >&2; exit 1; }
