@@ -72,17 +72,19 @@ if ! verify "$ISO" "$ISO_SHA"; then
     # The private release keeps the ISO in <2 GB parts. Prefer that: the
     # Kylin server is far away from GitHub's runners and multi-range
     # downloads there have produced silently corrupt files.
-    from_release=1
+    # 256 MiB parts: the GitHub upload gateway drops longer single uploads, and
+    # small parts can be re-uploaded without restarting the whole ISO.
+    from_release=0
     if command -v "$GH" >/dev/null 2>&1; then
-        for n in 00 01 02; do
-            release_asset_nosha "kylin.iso.part-$n" || { from_release=0; break; }
-        done
-    else
-        from_release=0
+        echo "== ISO parts in $KERNEL_TAG (if any)"
+        if "$GH" release download "$KERNEL_TAG" -R "$REPO" \
+                -p 'kylin.iso.part-*' -D "$INPUTS" --clobber 2>/dev/null; then
+            from_release=1
+        fi
     fi
     if [ "$from_release" = 1 ]; then
         echo "== joining ISO parts"
-        cat "$INPUTS"/kylin.iso.part-00 "$INPUTS"/kylin.iso.part-01 "$INPUTS"/kylin.iso.part-02 > "$ISO"
+        cat "$INPUTS"/kylin.iso.part-* > "$ISO"
         rm -f "$INPUTS"/kylin.iso.part-*
     fi
     if ! verify "$ISO" "$ISO_SHA"; then
