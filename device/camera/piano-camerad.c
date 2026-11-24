@@ -41,6 +41,12 @@
 #include "nv12-bgrx.h"
 #include "photo-timing.h"
 
+/* linux/media.h only grew ancillary-link flags after 5.4, which is what
+ * Kylin V10 ships; the 7.4 kernel uses this value. */
+#ifndef MEDIA_LNK_FL_ANCILLARY_LINK
+#define MEDIA_LNK_FL_ANCILLARY_LINK (2U << 28)
+#endif
+
 /* v4l2loopback private event: capture side streaming started/stopped */
 #define V4L2_EVENT_PRI_CLIENT_USAGE (V4L2_EVENT_PRIVATE_START + 0x08E00000 + 1)
 struct v4l2_event_client_usage {
