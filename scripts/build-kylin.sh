@@ -89,7 +89,16 @@ $SUDO mount --bind /dev "$MNT/dev"
 $SUDO mount -t devpts devpts "$MNT/dev/pts" 2>/dev/null || true
 $SUDO mount -t proc proc "$MNT/proc"
 $SUDO mount -t sysfs sysfs "$MNT/sys"
-$SUDO cp -L /etc/resolv.conf "$MNT/etc/resolv.conf"
+# 127.0.0.53 is systemd-resolved on the *host*; inside the chroot it is dead.
+dns=/etc/resolv.conf
+if grep -q '127\.0\.0\.53' "$dns" 2>/dev/null && [ -s /run/systemd/resolve/resolv.conf ]; then
+    dns=/run/systemd/resolve/resolv.conf
+fi
+if ! grep -qE '^nameserver [0-9]' "$dns" 2>/dev/null || grep -q '127\.0\.0\.53' "$dns" 2>/dev/null; then
+    $SUDO sh -c "printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > '$MNT/etc/resolv.conf'"
+else
+    $SUDO cp -L "$dns" "$MNT/etc/resolv.conf"
+fi
 
 if [ "$(uname -m)" != aarch64 ]; then
     QEMU=$(command -v qemu-aarch64-static || true)

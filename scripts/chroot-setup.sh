@@ -22,6 +22,9 @@ Acquire::Check-Valid-Until "false";
 Acquire::AllowInsecureRepositories "true";
 Acquire::AllowReleaseInfoChange "true";
 EOF
+# The ISO ships sources for Kylin's build farm (1-archive-proxy.internal and
+# friends); they are unreachable outside that network.
+rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
 cat > /etc/apt/sources.list <<'EOF'
 deb http://archive.kylinos.cn/kylin/KYLIN-ALL 10.1 main restricted universe multiverse
 EOF
