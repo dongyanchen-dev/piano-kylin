@@ -90,6 +90,9 @@ $SUDO mount -t devpts devpts "$MNT/dev/pts" 2>/dev/null || true
 $SUDO mount -t proc proc "$MNT/proc"
 $SUDO mount -t sysfs sysfs "$MNT/sys"
 # 127.0.0.53 is systemd-resolved on the *host*; inside the chroot it is dead.
+# The Kylin rootfs ships /etc/resolv.conf as a symlink to
+# /run/systemd/resolve/resolv.conf; writing through it would hit the host file.
+$SUDO rm -f "$MNT/etc/resolv.conf"
 dns=/etc/resolv.conf
 if grep -q '127\.0\.0\.53' "$dns" 2>/dev/null && [ -s /run/systemd/resolve/resolv.conf ]; then
     dns=/run/systemd/resolve/resolv.conf

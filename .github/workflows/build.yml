@@ -92,6 +92,24 @@ jobs:
           INPUTS: ${{ env.PIANO_ROOT }}/inputs
         run: bash scripts/fetch-inputs.sh
 
+      - name: Check the verified ISO
+        id: iso
+        if: always()
+        run: |
+          if [ -s "$PIANO_ROOT/inputs/kylin.iso" ]; then
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the verified ISO even if the build fails
+        if: always() && steps.iso.outputs.ready == '1'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.PIANO_ROOT }}/inputs/kylin.iso
+          key: kylin-iso-1cd8691e
+
       - name: Build
         env:
           INPUTS: ${{ env.PIANO_ROOT }}/inputs
