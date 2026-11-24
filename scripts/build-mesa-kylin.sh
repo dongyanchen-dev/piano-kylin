@@ -49,7 +49,7 @@ fetch() {
 }
 
 step "toolchain"
-for tool in make pkg-config ninja bison flex curl; do
+for tool in make pkg-config ninja bison flex curl git; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing build tool: $tool (package list in docs/BUILD.md)" >&2
         exit 1
@@ -92,6 +92,9 @@ step "libx11-xcb headers"
 if ! pkg-config --exists x11-xcb 2>/dev/null; then
     # Installing libx11-xcb-dev from the Kylin 10.1 repo would downgrade the
     # ISO's libx11-xcb1, so take only the header and .pc out of the deb.
+    if [ -z "$(ls -A /var/lib/apt/lists 2>/dev/null)" ]; then
+        apt-get update -qq || true
+    fi
     xdir=$(mktemp -d)
     (cd "$xdir" && apt-get download -qq libx11-xcb-dev)
     if dpkg-deb -x "$xdir"/libx11-xcb-dev_*.deb "$xdir/root"; then
