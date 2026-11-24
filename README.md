@@ -1,0 +1,84 @@
+# Kylin Desktop V10 ARM64 for Xiaomi Pad 8 Pro (`piano`)
+
+在小米平板 8 Pro（`piano` / `25091RP04C`，骁龙 8 至尊版 SM8750P）上运行
+**银河麒麟桌面操作系统 V10 GFB ARM64（UKUI）**。
+
+用户态**不重编、不重构**：直接使用麒麟 ISO 里的 `casper/filesystem.squashfs`，
+也就是安装器会写进硬盘的那份原版系统。只替换启动内核（麒麟自带的 5.4 是飞腾
+专用，在 piano 上起不来），并补上 piano 的设备层。
+
+| 层 | 来源 | 说明 |
+|---|---|---|
+| 用户态 | 麒麟 V10 GFB 2207 ARM64 ISO | squashfs 原样写入 `userdata`；Ubuntu 20.04 / glibc 2.31 / systemd 245 / UKUI 3.1 |
+| 内核 | `piano-kali` 的 7.4.0-rc3-piano9 | Linux v7.4-rc3 + `linux-sm8750-piano` + GPU reclaim 补丁，已在 piano 上跑通 |
+| 启动 | Android boot image | `boot.img`（内核 + 麒麟 initramfs）、空 `init_boot`、已知可启动的 `vendor_boot` |
+| 固件 | `xiaomipad-8pro-mainline` v1.3.1 | Wi-Fi/BT/GPU/触屏/音频 DSP 固件 |
+| 图形 | Mesa 26.2.6（可选） | Adreno 830；编不出来时回退麒麟 Mesa 20 + llvmpipe |
+| 触屏 | `device/piano-thp` | NT36532E THP 用户态处理，标定首启从原厂 `odm` 提取 |
+
+## 状态
+
+- 流水线：`.github/workflows/build.yml`，`ubuntu-24.04`（x86_64 + qemu-user）
+  下载固定输入、解 squashfs、在麒麟 chroot 里装内核/固件/设备服务、编 Mesa/触屏、
+  产出可刷镜像并发布到私有 Release。
+- 真机：**尚未验证**。本仓库只保证构建产物自洽；刷机前请备份，见
+  [docs/INSTALL.md](docs/INSTALL.md) 与 [docs/VALIDATION.md](docs/VALIDATION.md)。
+
+## 安装（会清空 Android 用户数据）
+
+前提：`piano`、Bootloader 已解锁、电量 ≥ 40%、主机有 `adb` / `fastboot` / `zstd`。
+
+1. 从 Release 下载 `root.sparse.img.zst.part-*`、`boot.img`、`init_boot.img`、
+   `vendor_boot.img`、`SHA256SUMS`、`flash-piano.sh`。
+2. 拼接并解压 rootfs：
+   ```bash
+   cat root.sparse.img.zst.part-* > root.sparse.img.zst
+   sha256sum -c root.sparse.img.zst.sha256
+   zstd -d root.sparse.img.zst
+   ```
+3. 进 Fastboot，确认 `fastboot getvar product` 是 `piano`，然后：
+   ```bash
+   bash flash-piano.sh --serial <SERIAL> --dir . --yes
+   ```
+
+脚本只写当前槽的 `boot` / `init_boot` / `vendor_boot`，然后 `erase userdata` 并
+写入麒麟 rootfs。**不改 GPT**：cmdline 用 `root=PARTLABEL=userdata`。`ipados`
+（UniXNU）、`dtbo`、`vbmeta`、`persist`、基带/标定分区都不碰。
+
+## 本地构建
+
+Linux x86_64（带 qemu-user）或 arm64：
+
+```bash
+GH_TOKEN=... bash scripts/fetch-inputs.sh
+sudo bash scripts/build-kylin.sh
+```
+
+快速验证启动链（不编 Mesa/触屏）：
+
+```bash
+sudo WITH_MESA=0 WITH_THP=0 bash scripts/build-kylin.sh
+```
+
+产物在 `out/`。详见 [docs/BUILD.md](docs/BUILD.md)。
+
+## 改了哪些“安装器本该做的事”
+
+- 写 `/etc/fstab`（`PARTLABEL=userdata`）
+- 设置主机名、用户、密码、LightDM 自动登录
+- 生成与 7.4 内核匹配的 initramfs，去掉 casper/live 配置
+- 安装内核模块、固件、udev 规则、触屏/充电/扩容服务
+- 首启 `resize2fs` 把 16 GiB 镜像扩到整个 198.9 GiB `userdata`
+
+## 已知限制
+
+- 触屏标定依赖原厂 `odm` 分区里的 `piano_nova_*_thp_config.ini`；提取失败时只能用
+  USB/磁吸键盘鼠标。
+- Mesa 26 在 qemu 下编译很慢，失败会自动回退到麒麟 Mesa 20（软件渲染）。
+- 音量键、磁吸键盘、手写笔、摄像头、指纹等尚未逐项适配。
+- 不是小米、麒麟软件或任何上游项目的官方支持版本。
+
+## 许可
+
+内核 GPL-2.0-only；本项目脚本 GPL-2.0-only（见 [LICENSE](LICENSE)）。麒麟 ISO
+不随仓库分发，构建时从官方地址下载并校验 SHA-256；固件、Mesa 等保留各自许可。

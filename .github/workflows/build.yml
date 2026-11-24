@@ -1,0 +1,136 @@
+name: Build Kylin for Xiaomi Pad 8 Pro
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_mesa:
+        description: Build Mesa 26 (slow, ~1-2 h under qemu)
+        type: boolean
+        default: true
+      with_thp:
+        description: Build the touch daemon (piano-thp)
+        type: boolean
+        default: true
+      root_size:
+        description: ext4 image size before first-boot grow
+        type: string
+        default: 16G
+      publish:
+        description: Publish the image as a private release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kylin-piano-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+
+      - name: Pick a large work directory
+        run: |
+          if [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -ge 50 ]; then
+            ROOT=/mnt/piano
+          else
+            ROOT="$GITHUB_WORKSPACE/.piano"
+          fi
+          mkdir -p "$ROOT"
+          echo "PIANO_ROOT=$ROOT" >> "$GITHUB_ENV"
+          df -h "$ROOT"
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-user-static binfmt-support squashfs-tools xorriso p7zip-full \
+            rsync e2fsprogs android-sdk-libsparse-utils aria2 curl \
+            ca-certificates xz-utils zstd python3 file
+          sudo apt-get install -y --no-install-recommends mkbootimg || true
+          sudo update-binfmts --enable qemu-aarch64 || true
+          qemu-aarch64-static --version | head -1
+
+      - name: Fetch pinned inputs
+        env:
+          INPUTS: ${{ env.PIANO_ROOT }}/inputs
+        run: bash scripts/fetch-inputs.sh
+
+      - name: Build
+        env:
+          INPUTS: ${{ env.PIANO_ROOT }}/inputs
+          OUT_DIR: ${{ env.PIANO_ROOT }}/out
+          WORK_DIR: ${{ env.PIANO_ROOT }}/work
+          ROOT_SIZE: ${{ inputs.root_size }}
+          WITH_MESA: ${{ inputs.with_mesa && '1' || '0' }}
+          WITH_THP: ${{ inputs.with_thp && '1' || '0' }}
+        run: |
+          sudo --preserve-env=INPUTS,OUT_DIR,WORK_DIR,ROOT_SIZE,WITH_MESA,WITH_THP \
+            bash scripts/build-kylin.sh
+          df -h "$PIANO_ROOT"
+
+      - name: Upload boot images
+        uses: actions/upload-artifact@v4
+        with:
+          name: kylin-piano-boot-images
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            ${{ env.PIANO_ROOT }}/out/boot.img
+            ${{ env.PIANO_ROOT }}/out/init_boot.img
+            ${{ env.PIANO_ROOT }}/out/vendor_boot.img
+            ${{ env.PIANO_ROOT }}/out/boot-ram-maintenance.img
+            ${{ env.PIANO_ROOT }}/out/initrd.img-*
+            ${{ env.PIANO_ROOT }}/out/manifest.json
+            ${{ env.PIANO_ROOT }}/out/SHA256SUMS
+            ${{ env.PIANO_ROOT }}/out/flash-piano.sh
+            ${{ env.PIANO_ROOT }}/out/INSTALL.md
+
+      - name: Publish private release
+        if: ${{ inputs.publish }}
+        env:
+          OUT_DIR: ${{ env.PIANO_ROOT }}/out
+        run: |
+          set -euo pipefail
+          TAG="kylin-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "Kylin V10 GFB for piano ${GITHUB_SHA::8}" \
+            --notes "Automated build. Flash with flash-piano.sh after reassembling root.sparse.img.zst from the parts." \
+            || true
+          zstd -T0 -8 -q -o "$OUT_DIR/root.sparse.img.zst" "$OUT_DIR/root.sparse.img"
+          rm -f "$OUT_DIR/root.sparse.img"
+          sha256sum "$OUT_DIR/root.sparse.img.zst" | sed "s#$OUT_DIR/##" > "$OUT_DIR/root.sparse.img.zst.sha256"
+          split -b 1800M -d -a 2 "$OUT_DIR/root.sparse.img.zst" "$OUT_DIR/root.sparse.img.zst.part-"
+          for f in "$OUT_DIR"/root.sparse.img.zst.part-*; do
+            gh release upload "$TAG" "$f" --clobber
+            rm -f "$f"
+          done
+          gh release upload "$TAG" \
+            "$OUT_DIR/boot.img" "$OUT_DIR/init_boot.img" "$OUT_DIR/vendor_boot.img" \
+            "$OUT_DIR/boot-ram-maintenance.img" "$OUT_DIR/initrd.img-"* \
+            "$OUT_DIR/manifest.json" "$OUT_DIR/SHA256SUMS" \
+            "$OUT_DIR/root.sparse.img.zst.sha256" "$OUT_DIR/flash-piano.sh" "$OUT_DIR/INSTALL.md" \
+            --clobber
+          echo "release: $TAG"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## Kylin for piano" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          df -h "$PIANO_ROOT" >> "$GITHUB_STEP_SUMMARY" || true
+          ls -lh "$PIANO_ROOT/out" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

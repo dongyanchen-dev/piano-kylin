@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "device": {
+    "codename": "piano",
+    "model": "25091RP04C",
+    "name": "Xiaomi Pad 8 Pro",
+    "soc": "SM8750P"
+  },
+  "kernel": {
+    "release": "7.4.0-rc3-piano9",
+    "asset": "piano-kernel-7.4.0-rc3-piano9.tar.gz",
+    "sha256": "5df8b11e122b2fee108692082f9889ee5ce9a5a31004b5607832a7e646528bf1",
+    "upstream": "Linux v7.4-rc3",
+    "piano_patch_commit": "1c21cb9895d69c1c5e83ceae68952fedf522644a",
+    "origin": "dongyanchen-dev/piano-kali kernel run 45126979509"
+  },
+  "kylin": {
+    "release": "Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64",
+    "iso_url": "https://distro-images.kylinos.cn:8802/web_pungi/download/share/y1amewTbKfjrNHMqRAdGDs9uUZl4BkVI/Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64.iso",
+    "iso_sha256": "c4047fbd7f7383ae023d210b24216bc4fddeb5320b7d6e6aae2bd5120b48c187",
+    "base": "Ubuntu 20.04 / glibc 2.31 / systemd 245 / UKUI 3.1",
+    "default_user": "kylin",
+    "hostname": "kylin-piano"
+  },
+  "layout": {
+    "root_partlabel": "userdata",
+    "root_fstype": "ext4"
+  },
+  "images": {
+    "root_size": "16G"
+  },
+  "inputs": {
+    "mesa": {
+      "version": "26.2.6",
+      "asset": "mesa-26.2.6.tar.xz",
+      "sha256": "b9436b3e1a8be76fbd4823dc884f90596ab7c6ac5e1867a305e66ffccfb31a92",
+      "url": "https://archive.mesa3d.org/mesa-26.2.6.tar.xz"
+    },
+    "libdrm": {
+      "version": "2.4.124",
+      "asset": "libdrm-2.4.124.tar.xz",
+      "sha256": "ac36293f61ca4aafaf4b16a2a7afff312aa4f5c37c9fbd797de9e3c0863ca379",
+      "url": "https://dri.freedesktop.org/libdrm/libdrm-2.4.124.tar.xz"
+    },
+    "python": {
+      "version": "3.10.14",
+      "asset": "Python-3.10.14.tgz",
+      "sha256": "cefea32d3be89c02436711c95a45c7f8e880105514b78680c14fe76f5709a0f6",
+      "url": "https://www.python.org/ftp/python/3.10.14/Python-3.10.14.tgz"
+    },
+    "firmware": {
+      "asset": "piano-local-firmware_0.7+os3.0.303.0_all.deb",
+      "sha256": "e37a64fc9fc1c651f565e991898543063d5e60097f153534621583058b9b98f4"
+    },
+    "npu_firmware": {
+      "asset": "piano-npu-firmware_0.1+git20261112.e1f7593-5_all.deb",
+      "sha256": "20b681cf19a67f6b87b2e8aed3ae68f0f38152cdbee82402f69fbf161e50754f"
+    },
+    "vendor_boot": {
+      "asset": "vendor_boot.img",
+      "sha256": "1dae4923c6d58f074595bf946c1eff1986dc5fe2aac6b09931e9d2e99bf895f7",
+      "origin": "xiaomipad-8pro-mainline v1.3.1 (known-good)"
+    },
+    "boot_ram": {
+      "asset": "boot-ram-maintenance.img",
+      "sha256": "15ebaad6feae57e0ae5d59b0963366db9375a4b45a733a4e940d6cffe3e1e652",
+      "origin": "xiaomipad-8pro-mainline v1.3.1"
+    },
+    "nlohmann_json": {
+      "version": "3.11.3",
+      "url": "https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp",
+      "sha256": "9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6"
+    }
+  }
+}
