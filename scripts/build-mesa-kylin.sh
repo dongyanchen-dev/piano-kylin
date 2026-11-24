@@ -141,6 +141,19 @@ if [ -z "$bison_mm" ] || [ "$(printf '%s\n3.6\n' "$bison_mm" | sort -V | head -n
     echo "bison ${bison_mm:-unknown} < 3.6: dropped -Wcounterexamples"
 fi
 
+# The only consumers of libarchive/libxml2 are the freedreno developer tools
+# (decode/rnn), which are not built here.  With allow_fallback meson still
+# downloads both from wrapdb and compiles them, so drop the fallback: they
+# resolve to not-found and the tools are simply skipped.
+if grep -q 'allow_fallback: true' src/freedreno/meson.build; then
+    sed -i 's/allow_fallback: true, //' src/freedreno/meson.build
+    if grep -q 'allow_fallback: true' src/freedreno/meson.build; then
+        echo "could not drop libarchive/libxml2 fallbacks" >&2
+        exit 1
+    fi
+    echo "dropped libarchive/libxml2 subproject fallbacks"
+fi
+
 # A previously failed run can leave a build dir configured for another
 # compiler, and meson refuses to switch compilers in place.
 cc_stamp="$BUILD/mesa-26.2.6/.piano-cc"
