@@ -45,13 +45,16 @@ import os, sys
 print(os.path.getsize(sys.argv[1]))
 PY
 
+# Always prefer the vendored AOSP tool. Ubuntu's mkbootimg package imports a
+# 'gki' module that is not shipped, prints a traceback, and still exits 0
+# without writing the image.
 mkb() {
-    if command -v mkbootimg >/dev/null 2>&1; then
-        mkbootimg "$@"
-    elif [ -f "$PROJECT/tools/mkbootimg.py" ]; then
+    if [ -f "$PROJECT/tools/mkbootimg.py" ]; then
         python3 "$PROJECT/tools/mkbootimg.py" "$@"
+    elif command -v mkbootimg >/dev/null 2>&1; then
+        mkbootimg "$@"
     else
-        echo "mkbootimg not found (apt install mkbootimg, or keep tools/mkbootimg.py)" >&2
+        echo "mkbootimg not found (keep tools/mkbootimg.py)" >&2
         exit 1
     fi
 }
@@ -63,6 +66,7 @@ mkb \
     "${RAMDISK_ARGS[@]}" \
     --cmdline "$CMDLINE" \
     --output "$OUT/boot.img"
+[ -s "$OUT/boot.img" ] || { echo "mkbootimg produced no $OUT/boot.img" >&2; exit 1; }
 
 echo "== vendor_boot.img"
 if [[ -f $OUT/vendor_boot.img ]]; then
@@ -103,6 +107,7 @@ mkb \
     --header_version 4 \
     --ramdisk "$OUT/init_boot_ramdisk.gz" \
     --output "$OUT/init_boot.img"
+[ -s "$OUT/init_boot.img" ] || { echo "mkbootimg produced no $OUT/init_boot.img" >&2; exit 1; }
 rm -f "$OUT/init_boot_ramdisk.gz"
 rmdir "$EMPTY2" 2>/dev/null || true
 

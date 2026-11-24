@@ -152,6 +152,13 @@ cp "$INPUTS/boot-ram-maintenance.img" "$OUT/boot-ram-maintenance.img"
 # Dual boot: Android keeps `userdata`; Linux lives in `linux_rootfs`.
 CMDLINE=${CMDLINE:-"root=PARTLABEL=linux_rootfs rootwait ro console=tty0 fbcon=map:0 console=ttyMSM0,115200n8 systemd.gpt_auto=0"}
 INITRD="$OUT/initrd.img-$KREL" bash "$PROJECT/scripts/mk-bootimg.sh" "$INPUTS/kernel" "$OUT" "$CMDLINE"
+for f in boot.img init_boot.img vendor_boot.img; do
+    [ -s "$OUT/$f" ] || { echo "boot image $f missing after mk-bootimg.sh" >&2; exit 1; }
+done
+[ "$(stat -c %s "$OUT/vendor_boot.img")" -eq 100663296 ] || {
+    echo "vendor_boot.img is not a full 96 MiB partition image" >&2; exit 1; }
+[ "$(stat -c %s "$OUT/boot.img")" -gt 1000000 ] || {
+    echo "boot.img looks too small" >&2; exit 1; }
 
 step "manifest"
 cp "$INPUTS/kernel/kernel-build-manifest.json" "$OUT/kernel-build-manifest.json"
