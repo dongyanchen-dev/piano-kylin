@@ -63,7 +63,7 @@ sudo bash scripts/build-kylin.sh
 5. 编 `piano-thp`（gcc-10，C++20；`std::bit_cast` 已换成 memcpy 兼容实现）。
    编 `piano-camerad`（`device/camera`，C；失败只告警，不影响启动）。
 6. 编 Python 3.10 → libdrm 2.4.124 → Mesa 26.2.6（只开 freedreno + X11/GLX/EGL）。
-7. `mkinitramfs`：`MODULES=list`（UFS/MSM/EXT4 都是 built-in），hook 只带
+7. `mkinitramfs`：`MODULES=list` + `zram`（UFS/MSM/EXT4 都是 built-in），hook 只带
    `qcom/gen80000_*` GPU 固件，initrd 很小。
 8. `mkbootimg` 拼 `boot.img` / `init_boot.img`；`vendor_boot.img` 用已知可启动原件。
 9. `img2simg` 生成 sparse rootfs，写 `SHA256SUMS` / `manifest.json`。

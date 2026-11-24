@@ -79,7 +79,9 @@ rm -f /etc/initramfs-tools/conf.d/default-boot-to-casper.conf \
 rm -f /etc/lightdm/lightdm.conf.d/*casper* /etc/lightdm/lightdm.conf.d/*live* 2>/dev/null || true
 sed -i 's/^MODULES=.*/MODULES=list/' /etc/initramfs-tools/initramfs.conf
 sed -i 's/^COMPRESS=.*/COMPRESS=gzip/' /etc/initramfs-tools/initramfs.conf
-: > /etc/initramfs-tools/modules
+# zram: useful early swap, and it makes mkinitramfs copy at least one real
+# module (Kylin's hidden_dep_add_modules() scans the temporary kernel/ dir).
+printf 'zram\n' > /etc/initramfs-tools/modules
 mkdir -p /etc/initramfs-tools/hooks
 cat > /etc/initramfs-tools/hooks/piano-firmware <<'HOOK'
 #!/bin/sh
@@ -110,6 +112,14 @@ cp -a "$STAGE/firmware/." /lib/firmware/
 mkdir -p "/lib/modules/$KREL"
 cp -a "$STAGE/kernel/modules/lib/modules/$KREL/." "/lib/modules/$KREL/"
 install -m 0644 "$STAGE/kernel/config" "/boot/config-$KREL"
+# The pinned kernel artifact carries kernel/ and extra/ only.  depmod rebuilds
+# modules.dep/alias/symbols, but modules.builtin and modules.order come from
+# the kernel build and are missing; Kylin's mkinitramfs copies them and its
+# hidden_dep_add_modules() reads them.  Empty files are valid here because the
+# drivers this initramfs needs (UFS, ext4, MSM) are built into the kernel.
+for meta in modules.builtin modules.order; do
+    [ -e "/lib/modules/$KREL/$meta" ] || : > "/lib/modules/$KREL/$meta"
+done
 depmod -a "$KREL"
 cat > /etc/modules-load.d/piano.conf <<'EOF'
 uinput
