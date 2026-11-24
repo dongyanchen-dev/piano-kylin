@@ -71,8 +71,11 @@ printf 'kylin-piano\n' > /etc/hostname
 sed -i '/kylin-piano/d' /etc/hosts
 printf '127.0.0.1 localhost\n127.0.1.1 kylin-piano\n::1 localhost ip6-localhost ip6-loopback\n' > /etc/hosts
 cat > /etc/fstab <<'EOF'
-# Xiaomi Pad 8 Pro (piano): the former Android userdata partition.
-PARTLABEL=userdata / ext4 defaults,noatime 0 1
+# Xiaomi Pad 8 Pro (piano), dual boot: Android keeps `userdata`, Linux lives in
+# `linux_rootfs` (60 GiB on the 512 GB model, carved out of the old userdata
+# range by the mainline installer).  The initramfs mounts root from the kernel
+# cmdline; this entry is for tools that read fstab.
+PARTLABEL=linux_rootfs / ext4 defaults,noatime 0 1
 EOF
 
 log "kernel modules and firmware"

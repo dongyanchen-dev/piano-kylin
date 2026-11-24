@@ -23,7 +23,7 @@
     "hostname": "kylin-piano"
   },
   "layout": {
-    "root_partlabel": "userdata",
+    "root_partlabel": "linux_rootfs",
     "root_fstype": "ext4"
   },
   "images": {

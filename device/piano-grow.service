@@ -1,5 +1,5 @@
 [Unit]
-Description=Grow the Kylin root filesystem to the userdata partition
+Description=Grow the Kylin root filesystem to the linux_rootfs partition
 DefaultDependencies=no
 After=systemd-udev-settle.service local-fs-pre.target
 Before=local-fs.target

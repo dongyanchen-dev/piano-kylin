@@ -9,7 +9,7 @@
 
 | 层 | 来源 | 说明 |
 |---|---|---|
-| 用户态 | 麒麟 V10 GFB 2207 ARM64 ISO | squashfs 原样写入 `userdata`；Ubuntu 20.04 / glibc 2.31 / systemd 245 / UKUI 3.1 |
+| 用户态 | 麒麟 V10 GFB 2207 ARM64 ISO | squashfs 原样写入 `linux_rootfs`；Ubuntu 20.04 / glibc 2.31 / systemd 245 / UKUI 3.1 |
 | 内核 | `piano-kali` 的 7.4.0-rc3-piano9 | Linux v7.4-rc3 + `linux-sm8750-piano` + GPU reclaim 补丁，已在 piano 上跑通 |
 | 启动 | Android boot image | `boot.img`（内核 + 麒麟 initramfs）、空 `init_boot`、已知可启动的 `vendor_boot` |
 | 固件 | `xiaomipad-8pro-mainline` v1.3.1 | Wi-Fi/BT/GPU/触屏/音频 DSP 固件 |
@@ -24,9 +24,12 @@
 - 真机：**尚未验证**。本仓库只保证构建产物自洽；刷机前请备份，见
   [docs/INSTALL.md](docs/INSTALL.md) 与 [docs/VALIDATION.md](docs/VALIDATION.md)。
 
-## 安装（会清空 Android 用户数据）
+## 安装（双系统，不影响 Android）
 
-前提：`piano`、Bootloader 已解锁、电量 ≥ 40%、主机有 `adb` / `fastboot` / `zstd`。
+前提：`piano`、Bootloader 已解锁、电量 ≥ 40%、主机有 `adb` / `fastboot` / `zstd`，
+且已经用 mainline 安装器（或原来的 Kali 安装）把 `userdata` 范围切成
+`userdata`（Android）/ `linux_rootfs`（Linux）/ `linux_data`。本镜像只覆盖
+`linux_rootfs`，**安卓数据留在 `userdata`，不擦不写**。
 
 1. 从 Release 下载 `root.sparse.img.zst.part-*`、`boot.img`、`init_boot.img`、
    `vendor_boot.img`、`SHA256SUMS`、`flash-piano.sh`。
@@ -41,9 +44,10 @@
    bash flash-piano.sh --serial <SERIAL> --dir . --yes
    ```
 
-脚本只写当前槽的 `boot` / `init_boot` / `vendor_boot`，然后 `erase userdata` 并
-写入麒麟 rootfs。**不改 GPT**：cmdline 用 `root=PARTLABEL=userdata`。`ipados`
-（UniXNU）、`dtbo`、`vbmeta`、`persist`、基带/标定分区都不碰。
+脚本只写当前槽的 `boot` / `init_boot` / `vendor_boot`，然后擦写 `linux_rootfs`
+并写入麒麟 rootfs。**不改 GPT**，cmdline 固定为 `root=PARTLABEL=linux_rootfs`。
+`userdata`（Android）、`linux_data`、`ipados`（UniXNU）、`dtbo`、`vbmeta`、
+`persist`、基带/标定分区都不碰。
 
 ## 本地构建
 
@@ -64,11 +68,11 @@ sudo WITH_MESA=0 WITH_THP=0 bash scripts/build-kylin.sh
 
 ## 改了哪些“安装器本该做的事”
 
-- 写 `/etc/fstab`（`PARTLABEL=userdata`）
+- 写 `/etc/fstab`（`PARTLABEL=linux_rootfs`），root 由 initramfs 按 cmdline 挂载
 - 设置主机名、用户、密码、LightDM 自动登录
 - 生成与 7.4 内核匹配的 initramfs，去掉 casper/live 配置
 - 安装内核模块、固件、udev 规则、触屏/充电/扩容服务
-- 首启 `resize2fs` 把 16 GiB 镜像扩到整个 198.9 GiB `userdata`
+- 首启 `resize2fs` 把 16 GiB 镜像扩到整个 `linux_rootfs`（512 GB 机型 60 GiB）
 
 ## 已知限制
 

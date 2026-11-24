@@ -46,7 +46,7 @@ sudo bash scripts/build-kylin.sh
 |---|---|---|
 | `WITH_MESA` | `1` | 编 Mesa 26；失败自动回退 Mesa 20 |
 | `WITH_THP` | `1` | 编触屏守护进程 |
-| `ROOT_SIZE` | `16G` | ext4 初始大小，首启扩到 198.9 GiB |
+| `ROOT_SIZE` | `16G` | ext4 初始大小，首启扩到整个 `linux_rootfs`（512 GB 机型 60 GiB） |
 | `RECREATE` | `0` | `1` 强制重建 root.img |
 | `OUT_DIR` / `WORK_DIR` | `out` / `.work` | 产物 / 临时目录 |
 
@@ -68,7 +68,7 @@ sudo bash scripts/build-kylin.sh
 
 ```
 root.sparse.img.zst.part-*   麒麟 rootfs（Release 分成 1.8 GB 分片）
-boot.img                     7.4.0-rc3-piano9 + 麒麟 initramfs
+boot.img                     7.4.0-rc3-piano9 + 麒麟 initramfs（root=linux_rootfs）
 init_boot.img                空 ramdisk
 vendor_boot.img              known-good DTB + vendor ramdisk
 boot-ram-maintenance.img     维护镜像（可选）

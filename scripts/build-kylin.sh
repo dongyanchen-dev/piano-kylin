@@ -135,7 +135,8 @@ rm -f "$ROOT_IMG"
 step "boot images"
 cp "$INPUTS/vendor_boot.img" "$OUT/vendor_boot.img"
 cp "$INPUTS/boot-ram-maintenance.img" "$OUT/boot-ram-maintenance.img"
-CMDLINE=${CMDLINE:-"root=PARTLABEL=userdata rootwait ro console=tty0 fbcon=map:0 console=ttyMSM0,115200n8 systemd.gpt_auto=0"}
+# Dual boot: Android keeps `userdata`; Linux lives in `linux_rootfs`.
+CMDLINE=${CMDLINE:-"root=PARTLABEL=linux_rootfs rootwait ro console=tty0 fbcon=map:0 console=ttyMSM0,115200n8 systemd.gpt_auto=0"}
 INITRD="$OUT/initrd.img-$KREL" bash "$PROJECT/scripts/mk-bootimg.sh" "$INPUTS/kernel" "$OUT" "$CMDLINE"
 
 step "manifest"

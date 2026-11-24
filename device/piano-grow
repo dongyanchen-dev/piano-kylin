@@ -1,9 +1,13 @@
 #!/bin/sh
-# Grow the Kali root filesystem to the full userdata partition on first boot.
-# 198.9 GiB partition, 20 GiB image: resize2fs is online and cheap.
+# Grow the Kylin root filesystem to its whole partition on first boot.
+# linux_rootfs (60 GiB on the 512 GB model), 16 GiB image: resize2fs is online and cheap.
 set -eu
-root=/dev/disk/by-partlabel/linux_rootfs
-[ -e "$root" ] || exit 0
+root=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+root=${root%%\[*}
+if [ -z "$root" ] || [ ! -b "$root" ]; then
+    root=$(readlink -f /dev/root 2>/dev/null || true)
+fi
+[ -n "$root" ] && [ -b "$root" ] || exit 0
 current=$(dumpe2fs -h "$root" 2>/dev/null | sed -n 's/^Block count:[[:space:]]*//p')
 total=$(blockdev --getsize64 "$root" 2>/dev/null || echo 0)
 block=$(dumpe2fs -h "$root" 2>/dev/null | sed -n 's/^Block size:[[:space:]]*//p')

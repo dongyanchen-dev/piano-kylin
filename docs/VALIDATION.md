@@ -10,7 +10,7 @@
 - `casper/filesystem.squashfs` 大小 = 3,173,494,784 B
 - rootfs 能写入 ext4、`e2fsck` 无致命错误、`img2simg` 成功
 - `/boot/initrd.img-7.4.0-rc3-piano9` 存在，且 `MODULES=list` + GPU 固件 hook 生效
-- `boot.img` header v4，cmdline 含 `root=PARTLABEL=userdata`
+- `boot.img` header v4，cmdline 为 `root=PARTLABEL=linux_rootfs`（`userdata` 留给 Android）
 - 所有产物有 SHA-256（`SHA256SUMS`）与 `manifest.json`
 
 ## 真机检查（未验证）
