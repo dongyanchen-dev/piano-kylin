@@ -175,7 +175,12 @@ fi
 for group in sudo adm audio video plugdev netdev dialout render; do
     getent group "$group" >/dev/null && usermod -aG "$group" "$USER_NAME" || true
 done
-echo "$USER_NAME:$KYLIN_PASSWORD" | chpasswd
+# Kylin's pam_pwquality rejects the short default password through chpasswd.
+# Write the SHA-512 hash directly; the account still works with `passwd` later.
+hash=$(openssl passwd -6 "$KYLIN_PASSWORD")
+if ! printf '%s:%s\n' "$USER_NAME" "$hash" | chpasswd -e; then
+    usermod -p "$hash" "$USER_NAME"
+fi
 install -d -o "$USER_NAME" -g "$USER_NAME" "/home/$USER_NAME" 2>/dev/null || true
 
 install -d /etc/lightdm/lightdm.conf.d
