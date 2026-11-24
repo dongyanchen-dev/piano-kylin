@@ -36,17 +36,40 @@ chmod 0755 /usr/sbin/policy-rc.d
 
 apt-get update
 
-log "build dependencies"
+log "base build dependencies"
 apt-get install -y --no-install-recommends \
-    ca-certificates curl xz-utils git \
-    gcc-10 g++-10 make pkg-config libsystemd-dev \
-    libssl-dev zlib1g-dev libffi-dev libbz2-dev libreadline-dev \
-    libsqlite3-dev liblzma-dev libncurses-dev uuid-dev ninja-build \
-    libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev libxi-dev libxfixes-dev \
-    libxxf86vm-dev libxcb1-dev libxcb-glx0-dev libxcb-shm0-dev libxcb-dri2-0-dev \
-    libxcb-dri3-dev libxcb-present-dev libxcb-sync-dev libxcb-xfixes0-dev \
-    libxcb-randr0-dev libxshmfence-dev libudev-dev libexpat1-dev libzstd-dev \
-    libglvnd-dev bison flex
+    ca-certificates curl xz-utils git python3 \
+    gcc-10 g++-10 make pkg-config libsystemd-dev
+
+if [ "$WITH_MESA" = 1 ]; then
+    log "Mesa 26 build dependencies"
+    apt-get install -y --no-install-recommends \
+        libssl-dev zlib1g-dev libffi-dev libbz2-dev libreadline-dev \
+        libsqlite3-dev liblzma-dev libncurses-dev uuid-dev ninja-build \
+        libx11-dev libxext-dev libxrandr-dev libxi-dev libxfixes-dev \
+        libxxf86vm-dev libxcb1-dev libxcb-glx0-dev libxcb-shm0-dev libxcb-dri2-0-dev \
+        libxcb-dri3-dev libxcb-present-dev libxcb-sync-dev libxcb-xfixes0-dev \
+        libxcb-randr0-dev libxshmfence-dev libudev-dev libexpat1-dev libzstd-dev \
+        libglvnd-dev bison flex
+
+    # 10.1's libx11-xcb-dev depends on the older libx11-xcb1 and would downgrade
+    # the GFB ISO's 1.7.5. Unpack only the header/pc file instead: the soname is
+    # stable, and Mesa just needs the header plus -lX11-xcb.
+    log "libx11-xcb headers (no runtime downgrade)"
+    xdir=/tmp/piano-x11xcb
+    rm -rf "$xdir" && mkdir -p "$xdir/root"
+    (cd "$xdir" && apt-get download -qq libx11-xcb-dev)
+    if dpkg-deb -x "$xdir"/libx11-xcb-dev_*.deb "$xdir/root"; then
+        cp -a "$xdir/root/usr/include/." /usr/include/
+        pc=$(find "$xdir/root/usr/lib" -name x11-xcb.pc | head -n 1)
+        multi=$(gcc-10 -print-multiarch 2>/dev/null || echo aarch64-linux-gnu)
+        [ -n "$pc" ] && install -D -m 0644 "$pc" "/usr/lib/$multi/pkgconfig/x11-xcb.pc"
+        pkg-config --modversion x11-xcb || true
+    else
+        echo "WARN: could not unpack libx11-xcb-dev; Mesa may fail" >&2
+    fi
+    rm -rf "$xdir"
+fi
 
 log "remove live-media leftovers"
 rm -f /etc/initramfs-tools/conf.d/default-boot-to-casper.conf \
