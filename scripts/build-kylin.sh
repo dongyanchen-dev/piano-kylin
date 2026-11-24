@@ -115,7 +115,8 @@ $SUDO cp -a "$INPUTS/kernel/." "$STAGE/kernel/"
 $SUDO cp -a "$INPUTS/firmware/usr/lib/firmware/." "$STAGE/firmware/"
 $SUDO cp -a "$PROJECT/device" "$STAGE/device"
 $SUDO cp -a "$PROJECT/vendor" "$STAGE/vendor"
-$SUDO cp "$PROJECT/scripts/chroot-setup.sh" "$PROJECT/scripts/build-mesa-kylin.sh" "$STAGE/"
+$SUDO cp "$PROJECT/scripts/chroot-setup.sh" "$PROJECT/scripts/build-mesa-kylin.sh" \
+         "$PROJECT/scripts/build-piano-camera.sh" "$STAGE/"
 $SUDO cp "$INPUTS/json.hpp" "$STAGE/nlohmann/json.hpp"
 if [ "$WITH_MESA" = 1 ]; then
     $SUDO cp "$INPUTS/$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["inputs"]["mesa"]["asset"])' "$CONFIG")" "$STAGE/"

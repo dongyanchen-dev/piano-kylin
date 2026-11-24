@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Piano camera daemon (CAMSS -> v4l2loopback)
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service
+# The media graph can probe late; a failed start is retried instead of giving up.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/lib/piano/piano-camerad
+ExecStopPost=-/usr/lib/piano/piano-camera-light-off
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

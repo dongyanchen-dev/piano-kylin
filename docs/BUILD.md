@@ -61,6 +61,7 @@ sudo bash scripts/build-kylin.sh
 4. chroot（qemu）：装 `g++-10`/X11/Mesa 依赖，装内核模块与固件，写 fstab/用户/
    LightDM，装 udev 与 systemd 服务。
 5. 编 `piano-thp`（gcc-10，C++20；`std::bit_cast` 已换成 memcpy 兼容实现）。
+   编 `piano-camerad`（`device/camera`，C；失败只告警，不影响启动）。
 6. 编 Python 3.10 → libdrm 2.4.124 → Mesa 26.2.6（只开 freedreno + X11/GLX/EGL）。
 7. `mkinitramfs`：`MODULES=list`（UFS/MSM/EXT4 都是 built-in），hook 只带
    `qcom/gen80000_*` GPU 固件，initrd 很小。

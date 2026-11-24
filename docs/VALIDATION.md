@@ -25,6 +25,8 @@
 | 蓝牙 | `bluetoothctl show` | 未验证 |
 | 音频 | `aplay -l`，四扬声器 | 未验证 |
 | 充电 | `cat /sys/class/power_supply/*/status` | 未验证 |
+| 摄像头 | `systemctl status piano-camerad`，`v4l2-ctl -d /dev/video40 --all` | 未验证 |
+| 电池保养 | 桌面图标切“开启”，`cat /sys/class/power_supply/bq27z561-*/charge_control_end_threshold` 应为 80 | 未验证 |
 | 休眠/唤醒 | 合盖、电源键 | 未验证 |
 | 双系统 | 写回 A 槽 Android 三件套后 `userdata` 仍在、Android 可启动 | 未验证 |
 | 扩容 | `df -h /` 应为整个 `linux_rootfs`（512 GB 机型 ~60 GiB） | 未验证 |
@@ -52,6 +54,13 @@ journalctl -b -u lightdm --no-pager
 nmcli device
 aplay -l
 systemctl status piano-audio-routing piano-charging
+
+# 摄像头 / 视频解码 / 电池保养
+lsmod | grep -E 'v4l2loopback|venus|s5kjn1|ov32d40'
+ls -l /dev/video40 /dev/video41
+systemctl status piano-camerad
+v4l2-ctl -d /dev/video40 --list-formats
+piano-charge-limit status
 ```
 
 记录结果时请写清内核版本、槽位（a/b）、面板厂商（csot/boe）和是否改了 Mesa。

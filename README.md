@@ -15,6 +15,8 @@
 | 固件 | `xiaomipad-8pro-mainline` v1.3.1 | Wi-Fi/BT/GPU/触屏/音频 DSP 固件 |
 | 图形 | Mesa 26.2.6（可选） | Adreno 830；编不出来时回退麒麟 Mesa 20 + llvmpipe |
 | 触屏 | `device/piano-thp` | NT36532E THP 用户态处理，标定首启从原厂 `odm` 提取 |
+| 摄像头 | `device/camera` | 上游 camerad 源码重编，CAMSS → v4l2loopback（`/dev/video40/41`） |
+| 电源 | `device/power-management` | 电池保养（80% 上限）开关，桌面图标一键切换 |
 
 ## 状态
 
@@ -81,7 +83,10 @@ sudo WITH_MESA=0 WITH_THP=0 bash scripts/build-kylin.sh
 - 触屏标定依赖原厂 `odm` 分区里的 `piano_nova_*_thp_config.ini`；提取失败时只能用
   USB/磁吸键盘鼠标。
 - Mesa 26 在 qemu 下编译很慢，失败会自动回退到麒麟 Mesa 20（软件渲染）。
-- 音量键、磁吸键盘、手写笔、摄像头、指纹等尚未逐项适配。
+- 摄像头只有 camerad 守护进程（`/dev/video40` 后置、`/dev/video41` 前置）；自带 GTK4
+  拍照应用没装，麒麟 V10 是 GTK3。
+- 音量键、磁吸键盘、手写笔、指纹等尚未逐项适配。
+- 电池保养默认关闭（充电上限 100%）；桌面“电池保养”图标可切到 80%。
 - 不是小米、麒麟软件或任何上游项目的官方支持版本。
 
 ## 许可

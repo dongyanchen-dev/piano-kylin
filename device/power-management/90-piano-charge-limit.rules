@@ -1,0 +1,12 @@
+# piano 电池保养：把充电上限钉在 80%。
+#
+# 默认不启用（整份文件都被注释掉）。要用就取消注释后：
+#   sudo cp 90-piano-charge-limit.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=power_supply
+#
+# 现在两个电量计的 end 阈值是 100，start 是 0（见
+# /sys/class/power_supply/bq27z561-*/charge_control_end_threshold）。
+# 平板长期插电当桌面用时，80% 能把电芯老化速度压下来；出差前记得改回去。
+#
+#SUBSYSTEM=="power_supply", KERNEL=="bq27z561-0", ATTR{charge_control_end_threshold}="80", ATTR{charge_control_start_threshold}="75"
+#SUBSYSTEM=="power_supply", KERNEL=="bq27z561-1", ATTR{charge_control_end_threshold}="80", ATTR{charge_control_start_threshold}="75"

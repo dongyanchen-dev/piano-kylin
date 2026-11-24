@@ -113,6 +113,7 @@ install -m 0644 "$STAGE/kernel/config" "/boot/config-$KREL"
 depmod -a "$KREL"
 cat > /etc/modules-load.d/piano.conf <<'EOF'
 uinput
+v4l2loopback
 EOF
 
 log "device support (udev, services, scripts)"
@@ -132,6 +133,7 @@ install -m 0755 "$STAGE/device/piano-audio-routing" /usr/libexec/piano/piano-aud
 install -m 0755 "$STAGE/device/piano-usbotg" /usr/local/bin/piano-usbotg
 install -m 0644 "$STAGE/device/piano-usbotg.service" /etc/systemd/system/piano-usbotg.service
 install -m 0644 "$STAGE/device/90-piano-altmode.conf" /etc/modules-load.d/90-piano-altmode.conf
+install -m 0644 "$STAGE/device/90-piano-video.conf" /etc/modules-load.d/90-piano-video.conf
 if [ -f "$STAGE/device/50-piano-sleep.conf" ]; then
     install -d /etc/systemd/sleep.conf.d
     install -m 0644 "$STAGE/device/50-piano-sleep.conf" /etc/systemd/sleep.conf.d/50-piano-sleep.conf
@@ -190,6 +192,18 @@ autologin-user=$USER_NAME
 autologin-user-timeout=0
 EOF
 
+log "battery care switch"
+install -m 0755 "$STAGE/device/power-management/piano-charge-limit" /usr/local/bin/piano-charge-limit
+install -m 0755 "$STAGE/device/power-management/piano-charge-limit-show" /usr/local/bin/piano-charge-limit-show
+install -Dm 0440 "$STAGE/device/power-management/50-piano-charge-limit.sudoers" \
+    /etc/sudoers.d/50-piano-charge-limit
+install -Dm 0644 "$STAGE/device/power-management/piano-charge-limit.desktop" \
+    /usr/share/applications/piano-charge-limit.desktop
+install -d -o "$USER_NAME" -g "$USER_NAME" "/home/$USER_NAME/Desktop"
+install -m 0755 -o "$USER_NAME" -g "$USER_NAME" \
+    "$STAGE/device/power-management/piano-charge-limit.desktop" \
+    "/home/$USER_NAME/Desktop/piano-charge-limit.desktop"
+
 log "enable services"
 systemctl enable ssh lightdm piano-grow piano-thp-calibrate piano-usbotg piano-audio-routing 2>/dev/null || true
 systemctl enable lightdm 2>/dev/null || true
@@ -222,6 +236,18 @@ if [ "$WITH_THP" = 1 ]; then
     fi
 else
     echo "WITH_THP=0: touch daemon not built"
+fi
+
+log "camera (CAMSS -> v4l2loopback)"
+if [ -f "$STAGE/device/camera/piano-camerad.c" ] && [ -f "$STAGE/build-piano-camera.sh" ]; then
+    if CC=gcc-10 bash "$STAGE/build-piano-camera.sh" /; then
+        install -m 0644 "$STAGE/device/piano-camerad.service" /etc/systemd/system/piano-camerad.service
+        systemctl enable piano-camerad 2>/dev/null || true
+    else
+        echo "WARN: piano-camerad build failed; camera stays unavailable" >&2
+    fi
+else
+    echo "WARN: camera sources missing from the staging tree" >&2
 fi
 
 log "graphics"

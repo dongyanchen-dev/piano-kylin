@@ -1,0 +1,89 @@
+#!/bin/bash
+# piano 电池保养开关：把充电上限钉在 80%（开）或放开到 100%（关）。
+#
+#   piano-charge-limit on        -> 80% 停止 / 75% 重新开始充电
+#   piano-charge-limit off       -> 100% / 0%（默认，随插随充）
+#   piano-charge-limit toggle
+#   piano-charge-limit status
+#
+# sysfs 只有 root 能写，所以非 root 调用时会用 sudo -n（配好 NOPASSWD）或 pkexec 提权。
+set -uo pipefail
+
+MODE_ON_END=80
+MODE_ON_START=75
+MODE_OFF_END=100
+MODE_OFF_START=0
+DEVS=(/sys/class/power_supply/bq27z561-0 /sys/class/power_supply/bq27z561-1)
+
+need_root() {
+    if [ "$(id -u)" -eq 0 ]; then return 1; fi
+    # sudoers 只放行了这一个脚本，所以不能用 `sudo -n true` 探测；
+    # 要问 sudo 是否允许「免密执行本脚本」。
+    if sudo -n -l "$0" >/dev/null 2>&1; then
+        exec sudo -n "$0" "$@"
+    fi
+    if command -v pkexec >/dev/null 2>&1; then
+        exec pkexec "$0" "$@"
+    fi
+    echo "需要 root 权限（检查 /etc/sudoers.d/50-piano-charge-limit）" >&2
+    exit 1
+}
+
+current() {
+    local dev=$1
+    cat "$dev/charge_control_end_threshold" 2>/dev/null || echo "?"
+}
+
+write_limits() {
+    local end=$1 start=$2 dev
+    for dev in "${DEVS[@]}"; do
+        [ -e "$dev/charge_control_end_threshold" ] || continue
+        printf '%s' "$end" > "$dev/charge_control_end_threshold" 2>/dev/null || true
+        [ -e "$dev/charge_control_start_threshold" ] && \
+            printf '%s' "$start" > "$dev/charge_control_start_threshold" 2>/dev/null || true
+    done
+}
+
+status_text() {
+    local levels="" dev v
+    for dev in "${DEVS[@]}"; do
+        v=$(current "$dev")
+        levels+="${levels:+/}${v}"
+    done
+    local first
+    first=$(current "${DEVS[0]}")
+    if [ "$first" = "100" ] || [ "$first" = "0" ] || [ "$first" = "?" ]; then
+        echo "电池保养：关（充电上限 ${levels}%）"
+    else
+        echo "电池保养：开（充电上限 ${levels}%）"
+    fi
+}
+
+case "${1:-status}" in
+    on)
+        need_root "$@" && exit 0
+        write_limits "$MODE_ON_END" "$MODE_ON_START"
+        status_text
+        ;;
+    off)
+        need_root "$@" && exit 0
+        write_limits "$MODE_OFF_END" "$MODE_OFF_START"
+        status_text
+        ;;
+    toggle)
+        need_root "$@" && exit 0
+        if [ "$(current "${DEVS[0]}")" = "$MODE_ON_END" ]; then
+            write_limits "$MODE_OFF_END" "$MODE_OFF_START"
+        else
+            write_limits "$MODE_ON_END" "$MODE_ON_START"
+        fi
+        status_text
+        ;;
+    status)
+        status_text
+        ;;
+    *)
+        echo "用法: piano-charge-limit {on|off|toggle|status}" >&2
+        exit 2
+        ;;
+esac
