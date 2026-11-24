@@ -64,6 +64,12 @@ if [ "$WITH_MESA" = 1 ]; then
         pc=$(find "$xdir/root/usr/lib" -name x11-xcb.pc | head -n 1)
         multi=$(gcc-10 -print-multiarch 2>/dev/null || echo aarch64-linux-gnu)
         [ -n "$pc" ] && install -D -m 0644 "$pc" "/usr/lib/$multi/pkgconfig/x11-xcb.pc"
+        # libx11-xcb1 ships only libX11-xcb.so.1, but EGL links with
+        # -lX11-xcb, which needs the unversioned dev name.
+        if [ ! -e "/usr/lib/$multi/libX11-xcb.so" ]; then
+            real=$(readlink -f "/usr/lib/$multi/libX11-xcb.so.1" 2>/dev/null || true)
+            [ -n "$real" ] && ln -sf "$(basename "$real")" "/usr/lib/$multi/libX11-xcb.so"
+        fi
         pkg-config --modversion x11-xcb || true
     else
         echo "WARN: could not unpack libx11-xcb-dev; Mesa may fail" >&2

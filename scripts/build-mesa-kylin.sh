@@ -102,11 +102,23 @@ if ! pkg-config --exists x11-xcb 2>/dev/null; then
         pc=$(find "$xdir/root/usr/lib" -name x11-xcb.pc | head -n 1)
         multi=$(gcc -print-multiarch 2>/dev/null || echo aarch64-linux-gnu)
         [ -n "$pc" ] && install -D -m 0644 "$pc" "/usr/lib/$multi/pkgconfig/x11-xcb.pc"
+        if [ ! -e "/usr/lib/$multi/libX11-xcb.so" ]; then
+            real=$(readlink -f "/usr/lib/$multi/libX11-xcb.so.1" 2>/dev/null || true)
+            [ -n "$real" ] && ln -sf "$(basename "$real")" "/usr/lib/$multi/libX11-xcb.so"
+        fi
     else
         echo "WARN: could not unpack libx11-xcb-dev" >&2
     fi
     rm -rf "$xdir"
 fi
+
+# EGL is the last thing Mesa links; without -lX11-xcb the whole build dies
+# after ~2 h, so refuse to start instead.
+if ! printf 'int main(void) { return 0; }\n' | "${CC:-cc}" -x c - -lX11-xcb -o /tmp/piano-x11xcb-check 2>/dev/null; then
+    echo "-lX11-xcb does not link; refusing to build Mesa" >&2
+    exit 1
+fi
+rm -f /tmp/piano-x11xcb-check
 
 step "Mesa 26.2.6"
 fetch mesa-26.2.6.tar.xz https://archive.mesa3d.org/mesa-26.2.6.tar.xz b9436b3e1a8be76fbd4823dc884f90596ab7c6ac5e1867a305e66ffccfb31a92

@@ -96,7 +96,8 @@ DTB 直接塞进 `vendor_boot`；换内核只刷 `boot`（`flash-piano.sh --boot
 - 检测 bison 版本；麒麟自带 3.5.1，自动去掉 Mesa 26 里只有 bison ≥ 3.6 才支持的
   `-Wcounterexamples`（否则报 `invalid argument 'counterexamples' for '--warning'`）；
 - 源码包缺失时按 `configs/piano.json` 的固定 URL 下载并校验 sha256；
-- 缺 `x11-xcb.pc` 时只从 deb 里取头文件和 pkg-config 文件，不降级 `libx11-xcb1`；
+- 缺 `x11-xcb.pc` 时只从 deb 里取头文件和 pkg-config 文件，不降级 `libx11-xcb1`，
+  并补上 `libX11-xcb.so` 链接名（否则 GLX/EGL 最后链接时报 `cannot find -lX11-xcb`）；
 - 去掉 freedreno 开发工具用的 libarchive/libxml2 fallback，省掉从 wrapdb 下载并
   编译这两个 subproject 的十几分钟。
 
