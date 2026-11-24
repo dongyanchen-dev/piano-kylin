@@ -107,7 +107,6 @@ echo "== Kylin ISO ok ($(stat -c %s "$ISO") bytes)"
 release_asset "$(cfg kernel.asset)" "$(cfg kernel.sha256)"
 release_asset "$(cfg inputs.firmware.asset)" "$(cfg inputs.firmware.sha256)"
 release_asset "$(cfg inputs.npu_firmware.asset)" "$(cfg inputs.npu_firmware.sha256)"
-release_asset "$(cfg inputs.vendor_boot.asset)" "$(cfg inputs.vendor_boot.sha256)"
 release_asset "$(cfg inputs.boot_ram.asset)" "$(cfg inputs.boot_ram.sha256)"
 
 KERNEL_TAR="$INPUTS/$(cfg kernel.asset)"

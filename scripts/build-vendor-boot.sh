@@ -21,12 +21,21 @@ PARTITION_SIZE=100663296
 
 mkdir -p "$(dirname "$OUT")"
 cp "$PAYLOAD" "$OUT"
-avbtool add_hash_footer \
-    --image "$OUT" \
-    --partition_size "$PARTITION_SIZE" \
-    --partition_name vendor_boot \
-    --algorithm NONE \
-    --rollback_index 0
+if command -v avbtool >/dev/null 2>&1; then
+    avbtool add_hash_footer \
+        --image "$OUT" \
+        --partition_size "$PARTITION_SIZE" \
+        --partition_name vendor_boot \
+        --algorithm NONE \
+        --rollback_index 0
+else
+    python3 "$PROJECT/tools/avbtool.py" add_hash_footer \
+        --image "$OUT" \
+        --partition_size "$PARTITION_SIZE" \
+        --partition_name vendor_boot \
+        --algorithm NONE \
+        --rollback_index 0
+fi
 
 echo "built $OUT ($(stat -c%s "$OUT") bytes)"
 PAYLOAD_SHA=$(head -c 1142784 "$OUT" | sha256sum | cut -d' ' -f1)

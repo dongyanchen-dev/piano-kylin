@@ -53,7 +53,7 @@ trap cleanup EXIT
 
 step "inputs"
 for f in kylin.iso kernel/Image kernel/config "kernel/modules/lib/modules/$KREL" \
-         firmware/usr/lib/firmware json.hpp vendor_boot.img boot-ram-maintenance.img; do
+         firmware/usr/lib/firmware json.hpp boot-ram-maintenance.img; do
     [ -e "$INPUTS/$f" ] || { echo "missing inputs/$f (run scripts/fetch-inputs.sh)" >&2; exit 1; }
 done
 
@@ -145,7 +145,9 @@ img2simg "$ROOT_IMG" "$OUT/root.sparse.img"
 rm -f "$ROOT_IMG"
 
 step "boot images"
-cp "$INPUTS/vendor_boot.img" "$OUT/vendor_boot.img"
+# Always build vendor_boot from the in-repo known-good payload: the 2026-11-23
+# incident was a freshly assembled DTB + 44-byte ramdisk that bricked boot.
+bash "$PROJECT/scripts/build-vendor-boot.sh" "$OUT/vendor_boot.img"
 cp "$INPUTS/boot-ram-maintenance.img" "$OUT/boot-ram-maintenance.img"
 # Dual boot: Android keeps `userdata`; Linux lives in `linux_rootfs`.
 CMDLINE=${CMDLINE:-"root=PARTLABEL=linux_rootfs rootwait ro console=tty0 fbcon=map:0 console=ttyMSM0,115200n8 systemd.gpt_auto=0"}

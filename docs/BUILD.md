@@ -24,7 +24,7 @@ sudo update-binfmts --enable qemu-aarch64
 | `piano-kernel-7.4.0-rc3-piano9.tar.gz` | 本仓库 Release | `Image`、`piano-boot.dtb`、模块 |
 | `piano-local-firmware_*.deb` | 本仓库 Release | Wi-Fi/BT/GPU/触屏/音频固件 |
 | `piano-npu-firmware_*.deb` | 本仓库 Release | NPU 固件（本镜像未启用） |
-| `vendor_boot.img` | 本仓库 Release | 已知可启动的 DTB + vendor ramdisk |
+| `kernel/vendor_boot/piano-vendor-boot-1.0.payload` | 仓库内（不是下载） | 已知可启动的 DTB + vendor ramdisk，构建时补 96 MiB + AVB hash |
 | `boot-ram-maintenance.img` | 本仓库 Release | 改 GPT / 维护用，可选 |
 | `mesa-26.2.6.tar.xz` | mesa3d.org | Adreno 830 图形栈 |
 | `libdrm-2.4.124.tar.xz` | freedesktop.org | Mesa 26 依赖 |

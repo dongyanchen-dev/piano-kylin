@@ -57,9 +57,9 @@
       "sha256": "20b681cf19a67f6b87b2e8aed3ae68f0f38152cdbee82402f69fbf161e50754f"
     },
     "vendor_boot": {
-      "asset": "vendor_boot.img",
-      "sha256": "1dae4923c6d58f074595bf946c1eff1986dc5fe2aac6b09931e9d2e99bf895f7",
-      "origin": "xiaomipad-8pro-mainline v1.3.1 (known-good)"
+      "source": "kernel/vendor_boot/piano-vendor-boot-1.0.payload",
+      "payload_sha256_prefix": "7ccf0cd2",
+      "origin": "piano-kali 320325d1 known-good (2026-11-18, verified on hardware)"
     },
     "boot_ram": {
       "asset": "boot-ram-maintenance.img",
