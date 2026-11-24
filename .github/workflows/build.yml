@@ -128,6 +128,9 @@ jobs:
           OUT_DIR: ${{ env.PIANO_ROOT }}/out
         run: |
           set -euo pipefail
+          # The build runs under sudo, so out/ and root.sparse.img belong to
+          # root; the runner user needs to write the compressed copy and parts.
+          sudo chown -R "$(id -u):$(id -g)" "$OUT_DIR"
           TAG="kylin-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" --target "$GITHUB_SHA" \
             --title "Kylin V10 GFB for piano ${GITHUB_SHA::8}" \

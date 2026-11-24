@@ -34,7 +34,7 @@ if [ ! -f /usr/local/lib/pkgconfig/libdrm.pc ]; then
     tar xf "$STAGE/libdrm-2.4.124.tar.xz" -C "$BUILD"
     cd "$BUILD/libdrm-2.4.124"
     meson setup build --prefix=/usr/local --libdir=lib --buildtype=release \
-        -Dtests=false -Dman-pages=false
+        -Dtests=false -Dman-pages=disabled
     ninja -C build
     ninja -C build install
     ldconfig
