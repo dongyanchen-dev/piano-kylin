@@ -64,7 +64,9 @@ sudo bash scripts/build-kylin.sh
 sudo WITH_MESA=0 WITH_THP=0 bash scripts/build-kylin.sh
 ```
 
-产物在 `out/`。详见 [docs/BUILD.md](docs/BUILD.md)。
+产物在 `out/`。ISO 已按 256 MiB 分片放在私有 Release，`fetch-inputs.sh` 优先从
+那里拼接并校验；本地已有校验过的 ISO 时放到 `inputs/kylin.iso` 即可跳过下载。
+详见 [docs/BUILD.md](docs/BUILD.md)。
 
 ## 改了哪些“安装器本该做的事”
 

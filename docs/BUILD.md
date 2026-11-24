@@ -20,7 +20,7 @@ sudo update-binfmts --enable qemu-aarch64
 
 | 文件 | 来源 | 用途 |
 |---|---|---|
-| `kylin.iso` | 麒麟官方地址 | 4,368,766,976 B，SHA-256 `1cd8691e…` |
+| `kylin.iso` | 本仓库 Release 的 `kylin.iso.part-*`（256 MiB 分片），缺失时才回退麒麟官方地址 | 4,368,766,976 B，SHA-256 `1cd8691e…` |
 | `piano-kernel-7.4.0-rc3-piano9.tar.gz` | 本仓库 Release | `Image`、`piano-boot.dtb`、模块 |
 | `piano-local-firmware_*.deb` | 本仓库 Release | Wi-Fi/BT/GPU/触屏/音频固件 |
 | `piano-npu-firmware_*.deb` | 本仓库 Release | NPU 固件（本镜像未启用） |
@@ -32,6 +32,9 @@ sudo update-binfmts --enable qemu-aarch64
 | `json.hpp` | nlohmann/json 3.11.3 | `piano-thp` 需要 |
 
 Release 资产在私有仓库里，需要 `GH_TOKEN`（CI 用 `github.token`）。
+ISO 分片在 `kernel-7.4.0-rc3-piano9` Release 中；`fetch-inputs.sh` 把它们拼接后
+校验完整 SHA-256。本地已经有校验过的 ISO 时，直接放到 `inputs/kylin.iso` 就会跳过下载。
+GitHub 的上传网关会掐断超过约 20 分钟的单文件上传，所以分片固定为 256 MiB。
 
 ## 一条命令
 
