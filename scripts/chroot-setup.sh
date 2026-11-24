@@ -249,8 +249,8 @@ else
 fi
 
 log "camera (CAMSS -> v4l2loopback)"
-if [ -f "$STAGE/device/camera/piano-camerad.c" ] && [ -f "$STAGE/build-piano-camera.sh" ]; then
-    if CC=gcc-10 bash "$STAGE/build-piano-camera.sh" /; then
+if [ -f "$STAGE/device/camera/piano-camerad.c" ] && [ -f "$STAGE/scripts/build-piano-camera.sh" ]; then
+    if CC=gcc-10 bash "$STAGE/scripts/build-piano-camera.sh" /; then
         install -m 0644 "$STAGE/device/piano-camerad.service" /etc/systemd/system/piano-camerad.service
         systemctl enable piano-camerad 2>/dev/null || true
     else

@@ -122,23 +122,6 @@ jobs:
             bash scripts/build-kylin.sh
           df -h "$PIANO_ROOT"
 
-      - name: Upload boot images
-        uses: actions/upload-artifact@v4
-        with:
-          name: kylin-piano-boot-images
-          if-no-files-found: error
-          retention-days: 14
-          path: |
-            ${{ env.PIANO_ROOT }}/out/boot.img
-            ${{ env.PIANO_ROOT }}/out/init_boot.img
-            ${{ env.PIANO_ROOT }}/out/vendor_boot.img
-            ${{ env.PIANO_ROOT }}/out/boot-ram-maintenance.img
-            ${{ env.PIANO_ROOT }}/out/initrd.img-*
-            ${{ env.PIANO_ROOT }}/out/manifest.json
-            ${{ env.PIANO_ROOT }}/out/SHA256SUMS
-            ${{ env.PIANO_ROOT }}/out/flash-piano.sh
-            ${{ env.PIANO_ROOT }}/out/INSTALL.md
-
       - name: Publish private release
         if: ${{ inputs.publish }}
         env:
