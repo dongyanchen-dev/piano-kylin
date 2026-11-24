@@ -9,6 +9,12 @@
 #include "pen_connection.hpp"
 #include <linux/hidraw.h>
 #include <sys/ioctl.h>
+
+// HIDIOCGRAWUNIQ arrived in Linux 5.8; Kylin V10 ships 5.4 userspace headers
+// even though the 7.4 kernel implements the ioctl.
+#ifndef HIDIOCGRAWUNIQ
+#define HIDIOCGRAWUNIQ(len) _IOC(_IOC_READ, 'H', 0x08, len)
+#endif
 #include <cerrno>
 #include <cmath>
 #include <csignal>

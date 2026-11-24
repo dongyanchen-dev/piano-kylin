@@ -28,7 +28,13 @@ import os
 import re
 import tempfile
 
-from gki.generate_gki_certificate import generate_gki_certificate
+try:
+    from gki.generate_gki_certificate import generate_gki_certificate
+except ImportError:
+    # This is a single-file vendor copy.  The GKI signing path is the only
+    # user of that module and we build unsigned images, so keep the rest of
+    # the tool usable without the AOSP tree.
+    generate_gki_certificate = None
 
 # Constant and structure definition is in
 # system/tools/mkbootimg/include/bootimg/bootimg.h
@@ -589,6 +595,9 @@ def add_boot_image_signature(args, pagesize):
     """
     # Flush the buffer for signature calculation.
     args.output.flush()
+    if generate_gki_certificate is None:
+        raise ValueError('GKI signing requires gki/generate_gki_certificate.py; '
+                         'this vendored mkbootimg.py builds unsigned images only')
 
     # Outputs the signed vbmeta to a separate file, then append to boot.img
     # as the boot signature.
