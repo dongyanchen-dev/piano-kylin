@@ -26,7 +26,8 @@
 | 音频 | `aplay -l`，四扬声器 | 未验证 |
 | 充电 | `cat /sys/class/power_supply/*/status` | 未验证 |
 | 休眠/唤醒 | 合盖、电源键 | 未验证 |
-| 扩容 | `df -h /` 应为 ~198 GiB | 未验证 |
+| 双系统 | 写回 A 槽 Android 三件套后 `userdata` 仍在、Android 可启动 | 未验证 |
+| 扩容 | `df -h /` 应为整个 `linux_rootfs`（512 GB 机型 ~60 GiB） | 未验证 |
 
 ## 现场排查
 

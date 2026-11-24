@@ -22,7 +22,8 @@ echo "piano-thp-calibrate: panel vendor $vendor"
 if [ -s "/usr/share/piano/thp-$vendor.json" ]; then
     install -m 600 "/usr/share/piano/thp-$vendor.json" "$target"
     echo "piano-thp-calibrate: installed built-in $vendor calibration"
-    systemctl try-restart piano-thp.service 2>/dev/null || true
+    systemctl reset-failed piano-thp.service 2>/dev/null || true
+    systemctl restart piano-thp.service 2>/dev/null || true
     exit 0
 fi
 
@@ -41,4 +42,5 @@ if [ -n "$ini" ]; then
         && chmod 600 "$target" && echo "piano-thp-calibrate: extracted from $ini"
 fi
 umount /run/piano-odm || true
-systemctl try-restart piano-thp.service 2>/dev/null || true
+systemctl reset-failed piano-thp.service 2>/dev/null || true
+systemctl restart piano-thp.service 2>/dev/null || true
