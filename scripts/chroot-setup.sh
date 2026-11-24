@@ -269,6 +269,15 @@ else
     echo "WITH_MESA=0: keeping Kylin Mesa 20 (llvmpipe fallback)"
 fi
 
+# Keep the Mesa build script and its patches on the installed system, so the
+# GPU stack can be rebuilt on the tablet itself (see docs/BUILD.md).
+install -d -m 0755 /opt/piano/tools
+install -m 0755 "$STAGE/build-mesa-kylin.sh" /opt/piano/tools/
+if [ -d "$STAGE/vendor/mesa" ]; then
+    install -d -m 0755 /opt/piano/tools/vendor/mesa
+    cp -a "$STAGE/vendor/mesa/." /opt/piano/tools/vendor/mesa/
+fi
+
 log "initramfs"
 rm -rf "/var/lib/initramfs-tools/$KREL" 2>/dev/null || true
 mkinitramfs -o "/boot/initrd.img-$KREL" "$KREL"

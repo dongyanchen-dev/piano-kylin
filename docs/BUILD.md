@@ -86,3 +86,30 @@ flash-piano.sh / INSTALL.md
 改 `configs/piano.json` 的 `kernel.release` / `asset` / `sha256`，把新内核 tar.gz
 传到同名 Release（或改 `scripts/fetch-inputs.sh` 的 `KERNEL_TAG`）。**不要**把新编
 DTB 直接塞进 `vendor_boot`；换内核只刷 `boot`（`flash-piano.sh --boot-only`）。
+
+## 在平板上重编 Mesa
+
+系统里带了构建脚本和补丁：`/opt/piano/tools/build-mesa-kylin.sh` 与
+`/opt/piano/tools/vendor/mesa/`。脚本会：
+
+- 用 `gcc-10`（麒麟源的 `cc` 是 9.3，Mesa 26 在 9.3 上没跑过）；
+- 检测 bison 版本；麒麟自带 3.5.1，自动去掉 Mesa 26 里只有 bison ≥ 3.6 才支持的
+  `-Wcounterexamples`（否则报 `invalid argument 'counterexamples' for '--warning'`）；
+- 源码包缺失时按 `configs/piano.json` 的固定 URL 下载并校验 sha256；
+- 缺 `x11-xcb.pc` 时只从 deb 里取头文件和 pkg-config 文件，不降级 `libx11-xcb1`。
+
+```bash
+sudo apt install -y gcc-10 g++-10 make pkg-config git curl xz-utils python3 \
+    ninja-build bison flex libssl-dev zlib1g-dev libffi-dev libbz2-dev \
+    libreadline-dev libsqlite3-dev liblzma-dev libncurses-dev uuid-dev \
+    libglvnd-dev libx11-dev libxext-dev libxrandr-dev libxi-dev libxfixes-dev \
+    libxxf86vm-dev libxcb1-dev libxcb-glx0-dev libxcb-shm0-dev libxcb-dri2-0-dev \
+    libxcb-dri3-dev libxcb-present-dev libxcb-sync-dev libxcb-xfixes0-dev \
+    libxcb-randr0-dev libxshmfence-dev libudev-dev libexpat1-dev libzstd-dev
+sudo bash /opt/piano/tools/build-mesa-kylin.sh
+```
+
+装到 `/opt/piano/mesa-26.2.6`，同时写好 `/etc/ld.so.conf.d/90-piano-mesa.conf` 和
+`/etc/environment`（`LIBGL_DRIVERS_PATH`、`MESA_LOADER_DRIVER_OVERRIDE=msm`）。
+重登或重启后 `glxinfo -B` 应显示 `msm`，`/opt/piano/mesa-26.2.6/lib/aarch64-linux-gnu/dri`
+里应有 `msm_dri.so`。构建中途失败可原样重跑：已编好的目标会复用，只重来失败的部分。
