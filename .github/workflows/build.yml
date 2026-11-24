@@ -54,6 +54,28 @@ jobs:
           echo "PIANO_ROOT=$ROOT" >> "$GITHUB_ENV"
           df -h "$ROOT"
 
+      - name: Cache the verified ISO
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PIANO_ROOT }}/inputs/kylin.iso
+          key: kylin-iso-1cd8691e
+
+      - name: Cache the other pinned inputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.PIANO_ROOT }}/inputs/piano-kernel-7.4.0-rc3-piano9.tar.gz
+            ${{ env.PIANO_ROOT }}/inputs/piano-local-firmware_0.7+os3.0.303.0_all.deb
+            ${{ env.PIANO_ROOT }}/inputs/piano-npu-firmware_0.1+git20261112.e1f7593-5_all.deb
+            ${{ env.PIANO_ROOT }}/inputs/vendor_boot.img
+            ${{ env.PIANO_ROOT }}/inputs/boot-ram-maintenance.img
+            ${{ env.PIANO_ROOT }}/inputs/mesa-26.2.6.tar.xz
+            ${{ env.PIANO_ROOT }}/inputs/libdrm-2.4.124.tar.xz
+            ${{ env.PIANO_ROOT }}/inputs/Python-3.10.14.tgz
+            ${{ env.PIANO_ROOT }}/inputs/json.hpp
+            ${{ env.PIANO_ROOT }}/inputs/kernel
+          key: piano-inputs-${{ hashFiles('configs/piano.json') }}
+
       - name: Install build tools
         run: |
           sudo apt-get update
