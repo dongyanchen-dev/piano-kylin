@@ -17,7 +17,7 @@
   "kylin": {
     "release": "Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64",
     "iso_url": "https://distro-images.kylinos.cn:8802/web_pungi/download/share/y1amewTbKfjrNHMqRAdGDs9uUZl4BkVI/Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64.iso",
-    "iso_sha256": "c4047fbd7f7383ae023d210b24216bc4fddeb5320b7d6e6aae2bd5120b48c187",
+    "iso_sha256": "1cd8691ec80c9c7c62222c4061c1420f6558654f63c89640aa8e9be1c0f4fd3c",
     "base": "Ubuntu 20.04 / glibc 2.31 / systemd 245 / UKUI 3.1",
     "default_user": "kylin",
     "hostname": "kylin-piano"

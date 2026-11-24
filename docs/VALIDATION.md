@@ -6,7 +6,7 @@
 
 每次构建都会检查：
 
-- ISO SHA-256 = `c4047fbd7f7383ae023d210b24216bc4fddeb5320b7d6e6aae2bd5120b48c187`
+- ISO SHA-256 = `1cd8691ec80c9c7c62222c4061c1420f6558654f63c89640aa8e9be1c0f4fd3c`
 - `casper/filesystem.squashfs` 大小 = 3,173,494,784 B
 - rootfs 能写入 ext4、`e2fsck` 无致命错误、`img2simg` 成功
 - `/boot/initrd.img-7.4.0-rc3-piano9` 存在，且 `MODULES=list` + GPU 固件 hook 生效

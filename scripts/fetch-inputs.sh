@@ -31,9 +31,6 @@ verify() {
     echo "$sha  $file" | sha256sum -c --status - >/dev/null 2>&1
 }
 
-need_sudo=''
-[ "$(id -u)" -ne 0 ] && need_sudo=sudo
-
 download() {
     local url=$1 out=$2 sha=$3
     if verify "$out" "$sha"; then
@@ -45,6 +42,14 @@ download() {
     curl -fL --retry 8 --retry-all-errors --retry-delay 3 -o "$out.part" "$url"
     mv "$out.part" "$out"
     verify "$out" "$sha" || { echo "sha256 mismatch: $out" >&2; exit 1; }
+}
+
+release_asset_nosha() {
+    local asset=$1
+    if [ -s "$INPUTS/$asset" ]; then
+        return
+    fi
+    "$GH" release download "$KERNEL_TAG" -R "$REPO" -p "$asset" -D "$INPUTS" --clobber
 }
 
 release_asset() {
@@ -63,16 +68,34 @@ ISO="$INPUTS/kylin.iso"
 ISO_URL=$(cfg kylin.iso_url)
 ISO_SHA=$(cfg kylin.iso_sha256)
 if ! verify "$ISO" "$ISO_SHA"; then
-    echo "== downloading Kylin ISO (4.37 GB)"
-    if command -v aria2c >/dev/null 2>&1; then
-        aria2c --continue=true -x8 -s8 -k1M --file-allocation=none \
-            --max-tries=40 --retry-wait=5 -d "$INPUTS" -o kylin.iso "$ISO_URL" || true
+    rm -f "$ISO"
+    # The private release keeps the ISO in <2 GB parts. Prefer that: the
+    # Kylin server is far away from GitHub's runners and multi-range
+    # downloads there have produced silently corrupt files.
+    from_release=1
+    if command -v "$GH" >/dev/null 2>&1; then
+        for n in 00 01 02; do
+            release_asset_nosha "kylin.iso.part-$n" || { from_release=0; break; }
+        done
     else
-        curl -fL -C - --retry 20 --retry-all-errors --retry-delay 5 -o "$ISO" "$ISO_URL" || true
+        from_release=0
+    fi
+    if [ "$from_release" = 1 ]; then
+        echo "== joining ISO parts"
+        cat "$INPUTS"/kylin.iso.part-00 "$INPUTS"/kylin.iso.part-01 "$INPUTS"/kylin.iso.part-02 > "$ISO"
+        rm -f "$INPUTS"/kylin.iso.part-*
+    fi
+    if ! verify "$ISO" "$ISO_SHA"; then
+        echo "== release parts unavailable; downloading with torrent piece hashes"
+        python3 "$PROJECT/tools/verified_iso_dl.py" \
+            --torrent "$PROJECT/configs/kylin.iso.torrent" \
+            --url "$ISO_URL" --out "$ISO" \
+            --threads "${ISO_THREADS:-8}" --sha256 "$ISO_SHA"
     fi
     verify "$ISO" "$ISO_SHA" || {
         echo "Kylin ISO sha256 mismatch or download incomplete: $ISO" >&2
-        echo "expected $ISO_SHA" >&2
+        echo "expected: $ISO_SHA" >&2
+        [ -f "$ISO" ] && echo "actual:   $(sha256sum "$ISO" | cut -d' ' -f1)" >&2
         exit 1
     }
 fi

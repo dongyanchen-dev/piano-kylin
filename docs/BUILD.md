@@ -20,7 +20,7 @@ sudo update-binfmts --enable qemu-aarch64
 
 | 文件 | 来源 | 用途 |
 |---|---|---|
-| `kylin.iso` | 麒麟官方地址 | 4,368,766,976 B，SHA-256 `c4047fbd…` |
+| `kylin.iso` | 麒麟官方地址 | 4,368,766,976 B，SHA-256 `1cd8691e…` |
 | `piano-kernel-7.4.0-rc3-piano9.tar.gz` | 本仓库 Release | `Image`、`piano-boot.dtb`、模块 |
 | `piano-local-firmware_*.deb` | 本仓库 Release | Wi-Fi/BT/GPU/触屏/音频固件 |
 | `piano-npu-firmware_*.deb` | 本仓库 Release | NPU 固件（本镜像未启用） |
