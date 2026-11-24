@@ -840,7 +840,9 @@ static int cam_start(struct cam *c)
 		struct v4l2_ext_control ec = {
 			.id = V4L2_CID_CAMSS_CCM,
 			.size = sizeof(matrix),
-			.p_s32 = matrix,
+			/* p_s32 only exists after 5.4; the union member is the
+			 * same pointer and the kernel copies `size` bytes. */
+			.p_u32 = (__u32 *)matrix,
 		};
 		struct v4l2_ext_controls ecs = { .count = 1, .controls = &ec };
 
