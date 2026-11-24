@@ -11,6 +11,14 @@ target=/etc/piano/thp-calibration.json
 [ -e "$target" ] && exit 0
 mkdir -p /etc/piano
 
+# The kernel probe normally beats us, but do not guess the panel before the
+# THP node exists: picking the wrong vendor here means the wrong calibration.
+i=0
+while [ "$i" -lt 20 ] && ! ls /sys/class/misc/nvt-thp-* >/dev/null 2>&1; do
+    i=$((i + 1))
+    sleep 1
+done
+
 vendor=csot
 for node in /sys/class/misc/nvt-thp-*; do
     [ -e "$node/device/panel_vendor" ] || continue
