@@ -97,6 +97,12 @@ journalctl -b -u piano-thp-calibrate -u piano-thp --no-pager
 
 - Wi-Fi/蓝牙：`dmesg | grep -i ath12k`；固件在 `/lib/firmware/ath12k/`。
 - 声音：`systemctl status piano-audio-routing`；`aplay -l`；`alsamixer`。
+- 摄像头：`systemctl status piano-camerad`；后置 `/dev/video40`、前置
+  `/dev/video41`，`v4l2-ctl -d /dev/video40 --list-formats` 应看到 NV12。
+- 视频硬解：`lsmod | grep venus`，`venus_dec` 由 `/etc/modules-load.d/90-piano-video.conf`
+  在开机时加载。
+- 电池保养：桌面“电池保养”图标，或 `piano-charge-limit on|off|status`
+  （开 = 充电上限 80%，关 = 100%）。
 - 图形：`journalctl -b | grep -iE 'msm|freedreno|glx'`；Mesa 26 在
   `/opt/piano/mesa-26.2.6`，失败时回退系统 Mesa 20。
 - SSH：`systemctl status ssh`，首次启动生成主机密钥。
@@ -124,6 +130,8 @@ Linux 的 `linux_rootfs` 不会被改动，下次想回麒麟再把发布里的 
 | 只有软件渲染/很卡 | `journalctl -b \| grep -i msm`；检查 `/opt/piano/mesa-26.2.6` |
 | 没触屏 | 看第 4 节；确认 `/dev/piano-touch`、标定 JSON 与原厂 `odm` 可读 |
 | 没声音 | `systemctl status piano-audio-routing`；`amixer -c 0 controls` |
+| 没摄像头 | `lsmod \| grep -E 'v4l2loopback\|s5kjn1\|ov32d40'`；`journalctl -b -u piano-camerad`；确认 `/dev/video40` 存在 |
+| 电池保养无效 | `cat /sys/class/power_supply/bq27z561-*/charge_control_end_threshold`；确认脚本是 root 经 sudo 运行 |
 | Wi-Fi 不出现 | `dmesg \| grep ath12k`；确认固件在 `/lib/firmware/ath12k/WCN7860/` |
 | 充电慢/不识别 | `dmesg \| grep -E 'mca\|MiPPS\|PD_PPS'`；`systemctl status piano-charging` |
 | 分区不存在 | `linux_rootfs` 还没建：先跑 mainline 安装器的分区步骤；本脚本不改 GPT |
