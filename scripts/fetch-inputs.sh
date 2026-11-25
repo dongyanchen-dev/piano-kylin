@@ -137,6 +137,7 @@ download "$(cfg inputs.nlohmann_json.url)" "$INPUTS/json.hpp" "$(cfg inputs.nloh
 download "$(cfg inputs.mesa.url)" "$INPUTS/$(cfg inputs.mesa.asset)" "$(cfg inputs.mesa.sha256)"
 download "$(cfg inputs.libdrm.url)" "$INPUTS/$(cfg inputs.libdrm.asset)" "$(cfg inputs.libdrm.sha256)"
 download "$(cfg inputs.python.url)" "$INPUTS/$(cfg inputs.python.asset)" "$(cfg inputs.python.sha256)"
+download "$(cfg inputs.glslang.url)" "$INPUTS/$(cfg inputs.glslang.asset)" "$(cfg inputs.glslang.sha256)"
 
 echo
 echo "All inputs verified in $INPUTS"

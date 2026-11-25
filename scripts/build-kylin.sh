@@ -125,6 +125,7 @@ if [ "$WITH_MESA" = 1 ]; then
     $SUDO cp "$INPUTS/$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["inputs"]["mesa"]["asset"])' "$CONFIG")" "$STAGE/"
     $SUDO cp "$INPUTS/$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["inputs"]["libdrm"]["asset"])' "$CONFIG")" "$STAGE/"
     $SUDO cp "$INPUTS/$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["inputs"]["python"]["asset"])' "$CONFIG")" "$STAGE/"
+    $SUDO cp "$INPUTS/$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["inputs"]["glslang"]["asset"])' "$CONFIG")" "$STAGE/"
 fi
 
 step "chroot: Kylin install + piano device layer"

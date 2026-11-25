@@ -10,6 +10,7 @@ set -euo pipefail
 STAGE=${MESA_INPUTS:-/tmp/piano-build}
 PREFIX=/opt/piano/mesa-26.2.6
 PY_PREFIX=/opt/python3.10
+GLS_PREFIX=/opt/piano/glslang
 BUILD=${MESA_BUILD:-/tmp/piano-mesa}
 JOBS=${JOBS:-$(nproc)}
 
@@ -22,7 +23,7 @@ if [ -z "${CXX:-}" ] && command -v g++-10 >/dev/null 2>&1; then
     export CXX=g++-10
 fi
 
-export PATH="$PY_PREFIX/bin:/usr/local/bin:$PATH"
+export PATH="$PY_PREFIX/bin:$GLS_PREFIX/bin:/usr/local/bin:$PATH"
 export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/lib/aarch64-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 export LD_LIBRARY_PATH="/usr/local/lib:/usr/local/lib/aarch64-linux-gnu:$PY_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
@@ -49,7 +50,7 @@ fetch() {
 }
 
 step "toolchain"
-for tool in make pkg-config ninja bison flex curl git; do
+for tool in make pkg-config ninja bison flex curl git cmake; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing build tool: $tool (package list in docs/BUILD.md)" >&2
         exit 1
@@ -119,6 +120,25 @@ if ! printf 'int main(void) { return 0; }\n' | "${CC:-cc}" -x c - -lX11-xcb -o /
     exit 1
 fi
 rm -f /tmp/piano-x11xcb-check
+
+step "glslang 12.2.0"
+# Mesa 26's turnip compiles GLSL/SPIR-V helpers at build time and requires
+# glslang >= 12.2 for the BVH preamble. Kylin V10 only packages 8.13, which
+# would also fail Mesa's version check, so build the pinned minimum here.
+if [ ! -x "$GLS_PREFIX/bin/glslangValidator" ]; then
+    fetch glslang-12.2.0.tar.gz https://github.com/KhronosGroup/glslang/archive/refs/tags/12.2.0.tar.gz 870d17030fda7308c1521fb2e01a9e93cbe4b130bc8274e90d00e127432ab6f6
+    rm -rf "$BUILD/glslang-12.2.0" "$BUILD/glslang-12.2.0-build"
+    tar xf "$STAGE/glslang-12.2.0.tar.gz" -C "$BUILD"
+    cmake -S "$BUILD/glslang-12.2.0" -B "$BUILD/glslang-12.2.0-build" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$GLS_PREFIX" \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DENABLE_OPT=OFF -DENABLE_CTEST=OFF -DBUILD_EXTERNAL=OFF
+    cmake --build "$BUILD/glslang-12.2.0-build" --parallel "$JOBS"
+    cmake --install "$BUILD/glslang-12.2.0-build"
+fi
+glslang_ver=$(glslangValidator --version 2>&1 || true)
+echo "${glslang_ver%%$'\n'*}"
 
 step "Mesa 26.2.6"
 fetch mesa-26.2.6.tar.xz https://archive.mesa3d.org/mesa-26.2.6.tar.xz b9436b3e1a8be76fbd4823dc884f90596ab7c6ac5e1867a305e66ffccfb31a92

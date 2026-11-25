@@ -50,7 +50,7 @@ if [ "$WITH_MESA" = 1 ]; then
         libxxf86vm-dev libxcb1-dev libxcb-glx0-dev libxcb-shm0-dev libxcb-dri2-0-dev \
         libxcb-dri3-dev libxcb-present-dev libxcb-sync-dev libxcb-xfixes0-dev \
         libxcb-randr0-dev libxshmfence-dev libudev-dev libexpat1-dev libzstd-dev \
-        libglvnd-dev bison flex
+        libglvnd-dev bison flex cmake
 
     # 10.1's libx11-xcb-dev depends on the older libx11-xcb1 and would downgrade
     # the GFB ISO's 1.7.5. Unpack only the header/pc file instead: the soname is
