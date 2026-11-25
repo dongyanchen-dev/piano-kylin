@@ -183,7 +183,7 @@ if [ ! -d build ]; then
         --prefix="$PREFIX" --libdir=lib/aarch64-linux-gnu --buildtype=release \
         -Dplatforms=x11 \
         -Dgallium-drivers=freedreno \
-        -Dvulkan-drivers= \
+        -Dvulkan-drivers=freedreno \
         -Dglx=dri -Degl=enabled -Dgles2=enabled \
         -Dllvm=disabled -Dvideo-codecs= -Dbuild-tests=false
 fi
@@ -195,6 +195,16 @@ step "install"
 DESTDIR="$BUILD/stage" ninja -C build install
 mkdir -p "$PREFIX"
 cp -a "$BUILD/stage$PREFIX/." "$PREFIX/"
+
+step "register the turnip (Vulkan) ICD"
+ICD="$PREFIX/share/vulkan/icd.d/freedreno_icd.aarch64.json"
+if [ -f "$ICD" ]; then
+    install -d -m 0755 /etc/vulkan/icd.d
+    ln -sf "$ICD" /etc/vulkan/icd.d/piano-freedreno_icd.aarch64.json
+    echo "vulkan ICD: $ICD"
+else
+    echo "WARN: turnip ICD not installed; Vulkan will be unavailable" >&2
+fi
 
 step "select Mesa 26 for the desktop"
 ING=/etc/ld.so.conf.d/90-piano-mesa.conf

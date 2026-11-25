@@ -99,7 +99,10 @@ DTB 直接塞进 `vendor_boot`；换内核只刷 `boot`（`flash-piano.sh --boot
 - 缺 `x11-xcb.pc` 时只从 deb 里取头文件和 pkg-config 文件，不降级 `libx11-xcb1`，
   并补上 `libX11-xcb.so` 链接名（否则 GLX/EGL 最后链接时报 `cannot find -lX11-xcb`）；
 - 去掉 freedreno 开发工具用的 libarchive/libxml2 fallback，省掉从 wrapdb 下载并
-  编译这两个 subproject 的十几分钟。
+  编译这两个 subproject 的十几分钟；
+- 同时编 turnip（`-Dvulkan-drivers=freedreno`），把
+  `share/vulkan/icd.d/freedreno_icd.aarch64.json` 注册到 `/etc/vulkan/icd.d/`，
+  桌面本身用 OpenGL（`glxinfo -B`），Vulkan 应用用 `vulkaninfo` 验证。
 
 ```bash
 sudo apt install -y gcc-10 g++-10 make pkg-config git curl xz-utils python3 \
