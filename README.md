@@ -12,7 +12,7 @@
 | 用户态 | 麒麟 V10 GFB 2207 ARM64 ISO | squashfs 原样写入 `linux_rootfs`；Ubuntu 20.04 / glibc 2.31 / systemd 245 / UKUI 3.1 |
 | 内核 | `piano-kali` 的 7.4.0-rc3-piano9 | Linux v7.4-rc3 + `linux-sm8750-piano` + GPU reclaim 补丁，已在 piano 上跑通 |
 | 启动 | Android boot image | `boot.img`（内核 + 麒麟 initramfs）、空 `init_boot`、由仓库内已知可启动载荷生成的 `vendor_boot` |
-| 固件 | `xiaomipad-8pro-mainline` v1.3.1 | Wi-Fi/BT/GPU/触屏/音频 DSP 固件 |
+| 固件 | `piano-local-firmware` 0.7+os3.0.303.0 | Kali 钉的同一个 deb（出自上游 `xiaomipad-8pro-mainline` v1.3.1 的 `packages.zip`）；Wi-Fi/BT/GPU/触屏/音频 DSP 固件 |
 | 图形 | Mesa 26.2.6（可选） | Adreno 830；编不出来时回退麒麟 Mesa 20 + llvmpipe |
 | 触屏 | `device/piano-thp` | NT36532E THP 用户态处理，标定首启从原厂 `odm` 提取 |
 | 摄像头 | `device/camera` | 上游 camerad 源码重编，CAMSS → v4l2loopback（`/dev/video40/41`） |
