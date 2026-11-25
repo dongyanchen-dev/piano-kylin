@@ -67,11 +67,19 @@ mkb() {
 # PMIC glink unbound, the panel rails unclaimed, and the screen black about
 # 30 s into boot while the system itself is alive.
 #
-# So: when we have an initramfs, emit a v3 boot image, which may carry one. The
-# piano bootloader accepts v3 and v4 alike; without an initramfs stay on v4.
+# Upstream builds this image with header v2 for exactly the same reason
+# (tools/build-boot.py passes --header_version 2 together with --ramdisk):
+# v2 carries the ramdisk inside boot.img. Match it, and stay on v4 when there
+# is no initramfs to pack.
 BOOT_HEADER_VERSION=4
 if [[ ${#RAMDISK_ARGS[@]} -gt 0 ]]; then
-    BOOT_HEADER_VERSION=3
+    BOOT_HEADER_VERSION=2
+fi
+
+# v2 also embeds the DTB inside boot.img; mkbootimg rejects an empty one.
+DTB_ARGS=()
+if [[ $BOOT_HEADER_VERSION -lt 3 ]]; then
+    DTB_ARGS=(--dtb "$DTB")
 fi
 
 echo "== boot.img (kernel $KREL, header v$BOOT_HEADER_VERSION, ramdisk ${INITRD:-none})"
@@ -79,6 +87,7 @@ mkb \
     --header_version "$BOOT_HEADER_VERSION" \
     --kernel "$IMG" \
     "${RAMDISK_ARGS[@]}" \
+    "${DTB_ARGS[@]}" \
     --cmdline "$CMDLINE" \
     --output "$OUT/boot.img"
 [ -s "$OUT/boot.img" ] || { echo "mkbootimg produced no $OUT/boot.img" >&2; exit 1; }
@@ -87,18 +96,29 @@ mkb \
 # up from that initramfs, and a system that boots to a black screen is much
 # harder to diagnose than a build that stops here.
 if [[ ${#RAMDISK_ARGS[@]} -gt 0 ]]; then
-    packed=$(python3 - "$OUT/boot.img" "$IMG" "$INITRD" <<'PY'
-import math, os, sys
-img, kernel, ramdisk = sys.argv[1:4]
-# The v3 image is exactly header + kernel + ramdisk, rounded up to pages. Sizing
-# the file catches a dropped ramdisk even when the header copy looks empty.
-expected = 4096 * (1 + math.ceil(os.path.getsize(kernel) / 4096)
-                   + math.ceil(os.path.getsize(ramdisk) / 4096))
+    packed=$(python3 - "$OUT/boot.img" "$IMG" "$INITRD" "$BOOT_HEADER_VERSION" "$DTB" <<'PY'
+import math, os, struct, sys
+img, kernel, ramdisk, hver = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+dtb = sys.argv[5]
+
+with open(img, 'rb') as fh:
+    head = fh.read(0x2000)
+ksize = struct.unpack('<I', head[8:12])[0]
+rsize = struct.unpack('<I', head[16:20])[0]
+page = struct.unpack('<I', head[36:40])[0]
+
+# The header is authoritative: it says how much ramdisk the bootloader will
+# read. Anything else is a heuristic about how mkbootimg pads sections.
+if rsize == 0:
+    sys.exit('boot.img header reports ramdisk_size 0 - the initramfs was dropped')
+want_k, want_r = os.path.getsize(kernel), os.path.getsize(ramdisk)
+if ksize != want_k or rsize != want_r:
+    sys.exit(f'boot.img header has kernel={ksize} ramdisk={rsize}, '
+             f'expected {want_k}/{want_r}')
 actual = os.path.getsize(img)
-if actual != expected:
-    sys.exit(f'boot.img is {actual} bytes, expected {expected} with a '
-             f'{os.path.getsize(ramdisk)}-byte ramdisk')
-print(os.path.getsize(ramdisk))
+if actual < page * (1 + math.ceil(ksize / page) + math.ceil(rsize / page)):
+    sys.exit(f'boot.img is {actual} bytes, too small to contain the ramdisk')
+print(rsize)
 PY
 ) || exit 1
     echo "   ramdisk packed: $packed bytes"
