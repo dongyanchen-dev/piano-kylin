@@ -207,7 +207,11 @@ else
 fi
 
 step "select Mesa 26 for the desktop"
-ING=/etc/ld.so.conf.d/90-piano-mesa.conf
+# 00- so the cache lists this directory before /usr/lib: every process, not
+# just PAM sessions with /etc/environment, resolves libEGL_mesa/libGLX_mesa,
+# libgbm and friends from Mesa 26.
+ING=/etc/ld.so.conf.d/00-piano-mesa.conf
+rm -f /etc/ld.so.conf.d/90-piano-mesa.conf
 echo "$PREFIX/lib/aarch64-linux-gnu" > "$ING"
 grep -q 'piano-mesa-env' /etc/environment 2>/dev/null || cat >> /etc/environment <<EOF
 # piano-mesa-env
