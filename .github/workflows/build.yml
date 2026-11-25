@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       with_mesa:
-        description: Build Mesa 26 (slow, ~1-2 h under qemu)
+        description: Build Mesa 26 (native arm64 runner, ~15 min)
         type: boolean
         default: true
       with_thp:
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     env:
       GH_TOKEN: ${{ github.token }}
@@ -79,12 +79,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            qemu-user-static binfmt-support squashfs-tools xorriso p7zip-full \
-            rsync e2fsprogs android-sdk-libsparse-utils aria2 curl \
-            ca-certificates xz-utils zstd python3 file
+            squashfs-tools xorriso p7zip-full rsync e2fsprogs \
+            android-sdk-libsparse-utils aria2 curl ca-certificates xz-utils zstd \
+            python3 file
           sudo apt-get install -y --no-install-recommends mkbootimg || true
-          sudo update-binfmts --enable qemu-aarch64 || true
-          qemu-aarch64-static --version | head -1
+          if [ "$(uname -m)" != aarch64 ]; then
+            sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support
+            sudo update-binfmts --enable qemu-aarch64 || true
+            qemu-aarch64-static --version | head -1
+          fi
 
       - name: Fetch pinned inputs
         env:
