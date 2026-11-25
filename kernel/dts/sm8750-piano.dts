@@ -230,7 +230,6 @@
 		regulator-max-microvolt = <5500000>;
 		regulator-enable-ramp-delay = <233>;
 		regulator-boot-on;
-		regulator-always-on;
 		enable-active-high;
 	};
 
@@ -241,7 +240,6 @@
 		regulator-max-microvolt = <5800000>;
 		regulator-enable-ramp-delay = <233>;
 		regulator-boot-on;
-		regulator-always-on;
 		enable-active-high;
 		gpio = <&tlmm 117 GPIO_ACTIVE_HIGH>;
 	};
@@ -253,7 +251,6 @@
 		regulator-max-microvolt = <5800000>;
 		regulator-enable-ramp-delay = <233>;
 		regulator-boot-on;
-		regulator-always-on;
 		enable-active-high;
 		gpio = <&tlmm 118 GPIO_ACTIVE_HIGH>;
 	};
