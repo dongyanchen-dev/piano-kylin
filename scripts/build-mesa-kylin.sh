@@ -127,7 +127,7 @@ step "glslang 14.0.0"
 # needs cmake >= 3.17.2 while Kylin V10 ships 3.16.3, so pull a current cmake
 # into the local Python prefix (it wins because that bin dir is first in PATH).
 if ! "$GLS_PREFIX/bin/glslangValidator" -h 2>&1 | grep -q -- '--no-link'; then
-    "$PY_PREFIX/bin/python3" -m pip install --no-cache-dir --quiet "cmake>=3.20"
+    "$PY_PREFIX/bin/python3" -m pip install --no-cache-dir --quiet "cmake>=3.20,<4"
     hash -r
     echo "cmake: $(cmake --version | head -n1) at $(command -v cmake)"
     fetch glslang-14.0.0.tar.gz https://github.com/KhronosGroup/glslang/archive/refs/tags/14.0.0.tar.gz 80bbb916a23e94ea9cbfb1acb5d1a44a7e0c9613bcf5b5947c03f2273bdc92b0
