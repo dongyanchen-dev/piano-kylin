@@ -49,10 +49,10 @@
       "url": "https://www.python.org/ftp/python/3.10.14/Python-3.10.14.tgz"
     },
     "glslang": {
-      "version": "12.2.0",
-      "asset": "glslang-12.2.0.tar.gz",
-      "sha256": "870d17030fda7308c1521fb2e01a9e93cbe4b130bc8274e90d00e127432ab6f6",
-      "url": "https://github.com/KhronosGroup/glslang/archive/refs/tags/12.2.0.tar.gz"
+      "version": "14.0.0",
+      "asset": "glslang-14.0.0.tar.gz",
+      "sha256": "80bbb916a23e94ea9cbfb1acb5d1a44a7e0c9613bcf5b5947c03f2273bdc92b0",
+      "url": "https://github.com/KhronosGroup/glslang/archive/refs/tags/14.0.0.tar.gz"
     },
     "firmware": {
       "asset": "piano-local-firmware_0.7+os3.0.303.0_all.deb",

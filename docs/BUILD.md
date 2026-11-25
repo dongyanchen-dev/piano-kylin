@@ -29,7 +29,7 @@ sudo update-binfmts --enable qemu-aarch64
 | `mesa-26.2.6.tar.xz` | mesa3d.org | Adreno 830 图形栈 |
 | `libdrm-2.4.124.tar.xz` | freedesktop.org | Mesa 26 依赖 |
 | `Python-3.10.14.tgz` | python.org | Mesa 26 要求 Python ≥ 3.10 |
-| `glslang-12.2.0.tar.gz` | KhronosGroup/glslang 12.2.0 | turnip 编译期需要的 GLSL/SPIR-V 前端（Kylin 源只有 8.13） |
+| `glslang-14.0.0.tar.gz` | KhronosGroup/glslang 14.0.0 | turnip 编译期需要的 GLSL/SPIR-V 前端（Mesa 传 `--no-link`，需 13+；Kylin 源只有 8.13） |
 | `json.hpp` | nlohmann/json 3.11.3 | `piano-thp` 需要 |
 
 Release 资产在私有仓库里，需要 `GH_TOKEN`（CI 用 `github.token`）。

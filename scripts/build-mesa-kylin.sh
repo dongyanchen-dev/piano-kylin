@@ -121,21 +121,25 @@ if ! printf 'int main(void) { return 0; }\n' | "${CC:-cc}" -x c - -lX11-xcb -o /
 fi
 rm -f /tmp/piano-x11xcb-check
 
-step "glslang 12.2.0"
-# Mesa 26's turnip compiles GLSL/SPIR-V helpers at build time and requires
-# glslang >= 12.2 for the BVH preamble. Kylin V10 only packages 8.13, which
-# would also fail Mesa's version check, so build the pinned minimum here.
-if [ ! -x "$GLS_PREFIX/bin/glslangValidator" ]; then
-    fetch glslang-12.2.0.tar.gz https://github.com/KhronosGroup/glslang/archive/refs/tags/12.2.0.tar.gz 870d17030fda7308c1521fb2e01a9e93cbe4b130bc8274e90d00e127432ab6f6
-    rm -rf "$BUILD/glslang-12.2.0" "$BUILD/glslang-12.2.0-build"
-    tar xf "$STAGE/glslang-12.2.0.tar.gz" -C "$BUILD"
-    cmake -S "$BUILD/glslang-12.2.0" -B "$BUILD/glslang-12.2.0-build" \
+step "glslang 14.0.0"
+# Mesa 26's turnip generates GLSL/SPIR-V helpers at build time and its custom
+# commands pass --no-link, which only glslang 13+ understands. glslang 14 also
+# needs cmake >= 3.17.2 while Kylin V10 ships 3.16.3, so pull a current cmake
+# into the local Python prefix (it wins because that bin dir is first in PATH).
+if ! "$GLS_PREFIX/bin/glslangValidator" -h 2>&1 | grep -q -- '--no-link'; then
+    "$PY_PREFIX/bin/python3" -m pip install --no-cache-dir --quiet "cmake>=3.20"
+    hash -r
+    echo "cmake: $(cmake --version | head -n1) at $(command -v cmake)"
+    fetch glslang-14.0.0.tar.gz https://github.com/KhronosGroup/glslang/archive/refs/tags/14.0.0.tar.gz 80bbb916a23e94ea9cbfb1acb5d1a44a7e0c9613bcf5b5947c03f2273bdc92b0
+    rm -rf "$BUILD/glslang-14.0.0" "$BUILD/glslang-14.0.0-build" "$GLS_PREFIX"
+    tar xf "$STAGE/glslang-14.0.0.tar.gz" -C "$BUILD"
+    cmake -S "$BUILD/glslang-14.0.0" -B "$BUILD/glslang-14.0.0-build" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX="$GLS_PREFIX" \
         -DCMAKE_INSTALL_LIBDIR=lib \
         -DENABLE_OPT=OFF -DENABLE_CTEST=OFF -DBUILD_EXTERNAL=OFF
-    cmake --build "$BUILD/glslang-12.2.0-build" --parallel "$JOBS"
-    cmake --install "$BUILD/glslang-12.2.0-build"
+    cmake --build "$BUILD/glslang-14.0.0-build" --parallel "$JOBS"
+    cmake --install "$BUILD/glslang-14.0.0-build"
 fi
 glslang_ver=$(glslangValidator --version 2>&1 || true)
 echo "${glslang_ver%%$'\n'*}"
