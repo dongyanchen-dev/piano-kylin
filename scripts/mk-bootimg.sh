@@ -59,14 +59,50 @@ mkb() {
     fi
 }
 
-echo "== boot.img (kernel $KREL)"
+# header v4 moved the generic ramdisk into init_boot and the vendor ramdisk into
+# vendor_boot; mkbootimg therefore never writes a ramdisk payload for a v4 boot
+# image, and passing --ramdisk silently produces ramdisk_size=0. The kernel then
+# probes qcom_q6v5_pas before the root filesystem exists, cannot reach
+# /lib/firmware, and ADSP/CDSP stay deferred forever - which in turn leaves
+# PMIC glink unbound, the panel rails unclaimed, and the screen black about
+# 30 s into boot while the system itself is alive.
+#
+# So: when we have an initramfs, emit a v3 boot image, which may carry one. The
+# piano bootloader accepts v3 and v4 alike; without an initramfs stay on v4.
+BOOT_HEADER_VERSION=4
+if [[ ${#RAMDISK_ARGS[@]} -gt 0 ]]; then
+    BOOT_HEADER_VERSION=3
+fi
+
+echo "== boot.img (kernel $KREL, header v$BOOT_HEADER_VERSION, ramdisk ${INITRD:-none})"
 mkb \
-    --header_version 4 \
+    --header_version "$BOOT_HEADER_VERSION" \
     --kernel "$IMG" \
     "${RAMDISK_ARGS[@]}" \
     --cmdline "$CMDLINE" \
     --output "$OUT/boot.img"
 [ -s "$OUT/boot.img" ] || { echo "mkbootimg produced no $OUT/boot.img" >&2; exit 1; }
+
+# Never ship a boot image whose ramdisk we meant to include but lost: ADSP comes
+# up from that initramfs, and a system that boots to a black screen is much
+# harder to diagnose than a build that stops here.
+if [[ ${#RAMDISK_ARGS[@]} -gt 0 ]]; then
+    packed=$(python3 - "$OUT/boot.img" "$IMG" "$INITRD" <<'PY'
+import math, os, sys
+img, kernel, ramdisk = sys.argv[1:4]
+# The v3 image is exactly header + kernel + ramdisk, rounded up to pages. Sizing
+# the file catches a dropped ramdisk even when the header copy looks empty.
+expected = 4096 * (1 + math.ceil(os.path.getsize(kernel) / 4096)
+                   + math.ceil(os.path.getsize(ramdisk) / 4096))
+actual = os.path.getsize(img)
+if actual != expected:
+    sys.exit(f'boot.img is {actual} bytes, expected {expected} with a '
+             f'{os.path.getsize(ramdisk)}-byte ramdisk')
+print(os.path.getsize(ramdisk))
+PY
+) || exit 1
+    echo "   ramdisk packed: $packed bytes"
+fi
 
 echo "== vendor_boot.img"
 if [[ -f $OUT/vendor_boot.img ]]; then
