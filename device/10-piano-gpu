@@ -1,0 +1,12 @@
+# Qt 5.12 + Mesa 26 compatibility for the piano desktop session.
+#
+# Mesa 26 needs XInitThreads() to have been called.  Qt 5.12 goes through
+# libxcb, never touches Xlib, so _XInitTFlag stays unset and every Qt widget
+# that uses GLX dies with SIGSEGV inside libGLX_mesa.so.0+0x4dc8c.
+# Injecting the tiny shim fixes ukui-panel / peony / ukui-search / any Qt app.
+#
+# This file must stay in Xsession.d and NOT go into /etc/environment:
+# a global LD_PRELOAD also lands on Xorg itself and the whole desktop fails.
+export LD_PRELOAD=/usr/local/lib/libxinitthreads.so
+export LD_LIBRARY_PATH=/opt/piano/libglvnd/lib/aarch64-linux-gnu:/opt/piano/mesa-26.2.6/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export LIBGL_DRIVERS_PATH=/opt/piano/mesa-26.2.6/lib/aarch64-linux-gnu/dri
