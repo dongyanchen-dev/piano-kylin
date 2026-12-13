@@ -1,0 +1,57 @@
+name: openkylin-fingerprint
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'integrations/openkylin/**'
+      - '.github/workflows/openkylin-fingerprint.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-driver:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang binutils pkg-config libglib2.0-dev libusb-1.0-0-dev libsqlite3-dev
+
+      - name: Fetch pinned OpenKylin biometric headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kylin-bio"
+          cd "$RUNNER_TEMP/kylin-bio"
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o headers.deb \
+            'https://archive.openkylin.top/openkylin/pool/main/b/biometric-authentication/libbiometric-dev_0.9.63kord3~rc20-ok5_arm64.deb'
+          echo '1cde4a804e0f13600ff3577d1c4d00aafacf21689eaf9608b7b68d1626294e9c  headers.deb' \
+            | sha256sum -c -
+          dpkg-deb -x headers.deb root
+
+      - name: Compile the fingerprint driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/kylin-bio/root"
+          mkdir -p out
+          clang -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -shared \
+            -isystem "$root/usr/include/libbiometric" \
+            $(pkg-config --cflags glib-2.0 gio-2.0 libusb-1.0 sqlite3) \
+            integrations/openkylin/piano_goodix/piano_goodix.c \
+            -o out/piano_goodix.so
+          test -s out/piano_goodix.so
+          readelf -Ws out/piano_goodix.so | grep -w ops_configure
+          sha256sum out/piano_goodix.so > out/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piano_kylin_goodix_driver
+          path: out/
+          if-no-files-found: error
