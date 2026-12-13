@@ -12,7 +12,7 @@
 | 文件 | 来源 | 用途 |
 |---|---|---|
 | `kylin.iso` | 本仓库 Release 的 `kylin.iso.part-*`（256 MiB 分片），缺失时才回退麒麟官方地址 | 4,368,766,976 B，SHA-256 `1cd8691e…` |
-| `piano-kernel-7.4.0-rc4-piano9.tar.gz` | `kernel-7.4.0-rc4-piano9-b211` | `Image`、DTB、rc4 模块 |
+| `piano-kernel-7.4.0-rc4-piano9.tar.gz` | 本仓库 Release `kernel-7.4.0-rc4-piano9-b49058513686` | `Image`、DTB、rc4 模块 |
 | `piano-local-firmware_*.deb` | 固定输入 Release | Wi-Fi/BT/GPU/触屏/音频固件 |
 | `piano-npu-firmware_*.deb` | 固定输入 Release | NPU 固件（本镜像未启用） |
 | `kernel/vendor_boot/piano-vendor-boot-1.0.payload` | 仓库内（不是下载） | 已知可启动的 DTB + vendor ramdisk，构建时补 96 MiB + AVB hash |
