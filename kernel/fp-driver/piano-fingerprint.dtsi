@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The vendor overlay is deliberately isolated by prepare-boot-dtb.py.
+ * Connect only the piano fingerprint resources to the active Linux tree.
+ * Stock DTBO fragments 56, 61 and 63 use PMIC B L9, TLMM 73 and TLMM 85.
+ */
+&{/soc@0/rsc@16500000/regulators-0} {
+	piano_l9b: ldo9 {
+		regulator-name = "vreg_l9b_3p3";
+		/* PM8550 PLDO has 8 mV steps. Keep the vote below 3.300 V. */
+		regulator-min-microvolt = <3296000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-initial-mode = <3>;
+	};
+};
+
+&{/soc@0/pinctrl@f100000} {
+	piano_fp_pins: fingerprint-default-state {
+		reset-pins {
+			pins = "gpio73";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-disable;
+			output-low;
+		};
+
+		irq-pins {
+			pins = "gpio85";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-pull-down;
+			input-enable;
+		};
+	};
+};
+
+&{/soc@0} {
+	xiaomi_fingerprint {
+		compatible = "xiaomi,piano-fingerprint";
+		pinctrl-names = "default";
+		pinctrl-0 = <&piano_fp_pins>;
+		vdd-supply = <&piano_l9b>;
+		reset-gpios = <&{/soc@0/pinctrl@f100000} 73 1>;
+		irq-gpios = <&{/soc@0/pinctrl@f100000} 85 0>;
+		netlink-event = <25>;
+	};
+};
