@@ -1,3 +1,4 @@
+# Triggered on main after the repository split.
 name: openkylin-bridge
 
 on:
