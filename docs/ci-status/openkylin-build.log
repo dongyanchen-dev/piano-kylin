@@ -1,4 +1,4 @@
-source=a98c933eb0e1ff34de323fcf621954b1bce455ed run=49112535664
+source=77476dacd405c54c4befae776aeb0cb3eb2d5c2e run=49118529176
 ===== adapter.log =====
 headers.deb: OK
 libbiometric structure and API checks passed
