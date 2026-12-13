@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#include "reply.h"
 #include "helper.c"
+#include "reply.h"
 #include <assert.h>
 #include <stdio.h>
 
 int main(void)
 {
     assert(!piano_provider_ready(NULL));
-    assert(piano_enroll_account(NULL, 1000, 2) == -ENODEV);
+    assert(piano_enroll_account(NULL, 1000, 2, 1) == -ENODEV);
     assert(piano_verify_account(NULL, 1000, 2, 1) == -ENODEV);
     assert(piano_cancel_account(NULL, 1) == -ENODEV);
     int v = 99;
