@@ -143,6 +143,14 @@ static int stock_image(const void **addr, size_t *size)
     return 0;
 }
 
+static int require_trusted(const char *stage, const char *path, mode_t kind)
+{
+    if (trusted_file(path, kind))
+        return 1;
+    fprintf(stderr, "stage=%s missing-or-unsafe\n", stage);
+    return 0;
+}
+
 static int preflight(void)
 {
     struct utsname u;
@@ -158,13 +166,24 @@ static int preflight(void)
             piano = 1;
     if (!piano || uname(&u) || strcmp(u.release, "7.4.0-rc4-piano9"))
         return -ENODEV;
-    if (geteuid() || getenv("LD_PRELOAD") || getenv("LD_LIBRARY_PATH") ||
-        !trusted_file("/opt/andsim", S_IFDIR) ||
-        !trusted_file("/opt/andsim/bionic", S_IFDIR) ||
-        !trusted_file(HAL_PATH, S_IFREG) || !trusted_file(VENDOR_CLIENT, S_IFREG))
+    if (geteuid() || getenv("LD_PRELOAD") || getenv("LD_LIBRARY_PATH")) {
+        fputs("stage=runtime-environment unsafe\n", stderr);
         return -EACCES;
-    if (!trusted_file(DEVICE_PATH, S_IFCHR) || !trusted_file("/dev/smcinvoke", S_IFCHR))
+    }
+    if (!require_trusted("runtime", "/opt/andsim", S_IFDIR) ||
+        !require_trusted("bionic", "/opt/andsim/bionic", S_IFDIR) ||
+        !require_trusted("hal-library", HAL_PATH, S_IFREG) ||
+        !require_trusted("vendor-client-library", VENDOR_CLIENT, S_IFREG))
+        return -EACCES;
+    if (!require_trusted("sensor-node", DEVICE_PATH, S_IFCHR) ||
+        !require_trusted("transport-node", "/dev/smcinvoke", S_IFCHR))
         return -ENXIO;
+    if (access("/run/piano-fingerprint/goodix.sock", F_OK) == 0 ||
+        access("/run/piano-fingerprint/goodix-v3.sock", F_OK) == 0) {
+        fputs("stage=existing-bridge busy\n", stderr);
+        return -EBUSY;
+    }
+    fprintf(stderr, "stage=stock-image available=%d\n", trusted_file(STOCK_ELF, S_IFREG));
     fprintf(stderr, "stage=dma-heap qseecom=%d qseecom-ta=%d\n",
             access("/dev/dma_heap/qcom,qseecom", F_OK) == 0,
             access("/dev/dma_heap/qcom,qseecom-ta", F_OK) == 0);
@@ -186,7 +205,11 @@ int main(int argc, char **argv)
         return rc ? 1 : 0;
 
     int lock = open("/dev/smcinvoke", O_RDWR | O_CLOEXEC | O_NOFOLLOW);
-    if (lock == -1 || flock(lock, LOCK_EX | LOCK_NB) || check_control_device())
+    if (lock == -1 || flock(lock, LOCK_EX | LOCK_NB)) {
+        fprintf(stderr, "stage=transport-lock errno=%d\n", errno);
+        return 2;
+    }
+    if (check_control_device())
         return 2;
     alarm(45);
     fprintf(stderr, "stage=vendor-libraries begin\n");
@@ -196,9 +219,13 @@ int main(int argc, char **argv)
         return 3;
     }
     int (*client)(struct object *) = dlsym(mink, "TZCom_getClientEnvObject");
+    if (!client) {
+        fputs("stage=vendor-symbol failed\n", stderr);
+        return 4;
+    }
     void *lib = dlopen(HAL_PATH, RTLD_NOW | RTLD_LOCAL);
-    if (!client || !lib) {
-        fputs("stage=vendor-symbol-or-hal-library failed\n", stderr);
+    if (!lib) {
+        fputs("stage=dlopen-hal failed\n", stderr);
         return 4;
     }
     stock = dlsym(lib, "HMI");

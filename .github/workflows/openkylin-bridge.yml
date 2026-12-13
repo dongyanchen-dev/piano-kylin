@@ -60,6 +60,9 @@ jobs:
             src=integrations/openkylin/piano_goodix
             clang -std=gnu11 -Wall -Wextra -Werror $inc $pkgs -fsyntax-only "$src/check-kylin-biometric-abi.c"
             echo 'libbiometric structure and API checks passed'
+            clang -std=gnu11 -Wall -Wextra -Werror -O2 -ffunction-sections -fdata-sections \
+              "$src/test_adapter.c" $inc $pkgs -Wl,--gc-sections -ldl -o "$RUNNER_TEMP/test-adapter"
+            "$RUNNER_TEMP/test-adapter"
             clang -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -shared \
               $inc $pkgs integrations/openkylin/piano_goodix/piano_goodix.c \
               -ldl -o out/piano_goodix.so

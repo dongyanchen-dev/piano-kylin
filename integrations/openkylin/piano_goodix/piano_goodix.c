@@ -21,12 +21,13 @@
 #define PIANO_DRIVER_NAME "piano_goodix"
 #define PIANO_FULL_NAME "Xiaomi Pad 8 Pro side Goodix"
 #define PIANO_BRIDGE_PATH "/usr/local/lib/piano-fingerprint/libpiano_goodix_bridge.so"
-#define PIANO_BRIDGE_API 2
+#define PIANO_BRIDGE_API 3
 
 struct piano_ctx {
     void *dl;
     const struct piano_bridge *bridge;
     int last_error;
+    bool opened;
 };
 
 struct piano_bridge {
@@ -40,7 +41,7 @@ struct piano_bridge {
     int (*identify)(int uid, int start, int end, int *matched);
     int (*stop)(int timeout_ms);
     int (*remove)(int uid, int start, int end);
-    feature_info *(*list)(int uid, int start, int end);
+    int (*list)(int uid, int start, int end, feature_info **out);
 };
 
 static int bridge_error(bio_dev *dev, int code)
@@ -49,9 +50,7 @@ static int bridge_error(bio_dev *dev, int code)
 
     if (ctx)
         ctx->last_error = code;
-    bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    bio_set_ops_result(dev, OPS_COMM_ERROR);
-    bio_set_notify_mid(dev, NOTIFY_COMM_ERROR);
+    bio_set_all_abs_status(dev, DEVS_COMM_IDLE, OPS_COMM_ERROR, NOTIFY_COMM_ERROR);
     return code < 0 ? code : -EIO;
 }
 
@@ -102,9 +101,7 @@ static int piano_discover(bio_dev *dev)
 
 static int piano_driver_init(bio_dev *dev)
 {
-    bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    bio_set_ops_result(dev, OPS_COMM_SUCCESS);
-    bio_set_notify_mid(dev, NOTIFY_COMM_IDLE);
+    bio_set_all_abs_status(dev, DEVS_COMM_IDLE, OPS_COMM_SUCCESS, NOTIFY_COMM_IDLE);
     return 0;
 }
 
@@ -114,8 +111,8 @@ static int piano_open(bio_dev *dev)
 
     if (!dev->enable) {
         bio_set_dev_status(dev, DEVS_COMM_DISABLE);
-        bio_set_ops_result(dev, OPS_COMM_ERROR);
-        bio_set_notify_mid(dev, NOTIFY_COMM_DISABLE);
+        bio_set_ops_abs_result(dev, OPS_COMM_ERROR);
+        bio_set_notify_abs_mid(dev, NOTIFY_COMM_DISABLE);
         return -EACCES;
     }
     ret = bridge_ready(dev);
@@ -124,14 +121,15 @@ static int piano_open(bio_dev *dev)
     bio_set_dev_status(dev, DEVS_OPEN_DOING);
     ret = ((struct piano_ctx *)dev->dev_priv)->bridge->open();
     if (ret) {
-        bio_set_ops_result(dev, OPS_OPEN_FAIL);
-        bio_set_notify_mid(dev, NOTIFY_OPEN_FAIL);
+        bio_set_ops_abs_result(dev, OPS_OPEN_FAIL);
+        bio_set_notify_abs_mid(dev, NOTIFY_OPEN_FAIL);
         bio_set_dev_status(dev, DEVS_COMM_IDLE);
         return ret;
     }
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    bio_set_ops_result(dev, OPS_OPEN_SUCCESS);
-    bio_set_notify_mid(dev, NOTIFY_OPEN_SUCCESS);
+    ((struct piano_ctx *)dev->dev_priv)->opened = true;
+    bio_set_ops_abs_result(dev, OPS_OPEN_SUCCESS);
+    bio_set_notify_abs_mid(dev, NOTIFY_OPEN_SUCCESS);
     return 0;
 }
 
@@ -139,16 +137,17 @@ static void piano_close(bio_dev *dev)
 {
     struct piano_ctx *ctx = dev->dev_priv;
 
-    if (!ctx || !ctx->bridge)
+    /* libbiometric calls ops_close even when open failed, then reads
+     * ops_result to form its D-Bus reply. Never replace that result
+     * or its notification with CLOSE_SUCCESS. */
+    if (!ctx || !ctx->bridge || !ctx->opened)
         return;
+    ctx->opened = false;
     int rc = ctx->bridge->close();
-    if (rc) {
+    if (rc)
         (void)bridge_error(dev, rc);
-        return;
-    }
-    bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    bio_set_ops_result(dev, OPS_CLOSE_SUCCESS);
-    bio_set_notify_mid(dev, NOTIFY_CLOSE_SUCCESS);
+    else
+        bio_set_dev_status(dev, DEVS_COMM_IDLE);
 }
 
 static char *piano_capture(bio_dev *dev, OpsActions action)
@@ -167,12 +166,12 @@ static char *piano_capture(bio_dev *dev, OpsActions action)
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
     if (ret || !data) {
         free(data);
-        bio_set_ops_result(dev, OPS_CAPTURE_FAIL);
-        bio_set_notify_mid(dev, NOTIFY_CAPTURE_FAIL);
+        bio_set_ops_abs_result(dev, OPS_CAPTURE_FAIL);
+        bio_set_notify_abs_mid(dev, NOTIFY_CAPTURE_FAIL);
         return NULL;
     }
-    bio_set_ops_result(dev, OPS_CAPTURE_SUCCESS);
-    bio_set_notify_mid(dev, NOTIFY_CAPTURE_SUCCESS);
+    bio_set_ops_abs_result(dev, OPS_CAPTURE_SUCCESS);
+    bio_set_notify_abs_mid(dev, NOTIFY_CAPTURE_SUCCESS);
     return data;
 }
 
@@ -195,15 +194,20 @@ static int piano_enroll(bio_dev *dev, OpsActions action, int uid, int idx,
     bio_set_dev_status(dev, DEVS_ENROLL_DOING);
     ret = ctx->bridge->enroll(uid, idx, name);
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
+    if (ret == -ETIMEDOUT) {
+        bio_set_ops_abs_result(dev, OPS_ENROLL_TIMEOUT);
+        bio_set_notify_abs_mid(dev, NOTIFY_ENROLL_TIMEOUT);
+        return ret;
+    }
     if (ret) {
-        bio_set_ops_result(dev, ret == -ECANCELED ?
+        bio_set_ops_abs_result(dev, ret == -ECANCELED ?
                            OPS_ENROLL_STOP_BY_USER : OPS_ENROLL_FAIL);
-        bio_set_notify_mid(dev, ret == -ECANCELED ?
+        bio_set_notify_abs_mid(dev, ret == -ECANCELED ?
                            NOTIFY_ENROLL_STOP_BY_USER : NOTIFY_ENROLL_FAIL);
         return ret;
     }
-    bio_set_ops_result(dev, OPS_ENROLL_SUCCESS);
-    bio_set_notify_mid(dev, NOTIFY_ENROLL_SUCCESS);
+    bio_set_ops_abs_result(dev, OPS_ENROLL_SUCCESS);
+    bio_set_notify_abs_mid(dev, NOTIFY_ENROLL_SUCCESS);
     return 0;
 }
 
@@ -220,22 +224,27 @@ static int piano_verify(bio_dev *dev, OpsActions action, int uid, int idx)
     ret = ctx->bridge->verify(uid, idx);
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
     if (ret == 0) {
-        bio_set_ops_result(dev, OPS_VERIFY_MATCH);
-        bio_set_notify_mid(dev, NOTIFY_VERIFY_MATCH);
+        bio_set_ops_abs_result(dev, OPS_VERIFY_MATCH);
+        bio_set_notify_abs_mid(dev, NOTIFY_VERIFY_MATCH);
         return 0;
     }
     if (ret == 1) {
-        bio_set_ops_result(dev, OPS_VERIFY_NO_MATCH);
-        bio_set_notify_mid(dev, NOTIFY_VERIFY_NO_MATCH);
+        bio_set_ops_abs_result(dev, OPS_VERIFY_NO_MATCH);
+        bio_set_notify_abs_mid(dev, NOTIFY_VERIFY_NO_MATCH);
         return 0;
     }
-    if (ret == -ECANCELED) {
-        bio_set_ops_result(dev, OPS_VERIFY_STOP_BY_USER);
-        bio_set_notify_mid(dev, NOTIFY_VERIFY_STOP_BY_USER);
+    if (ret == -ETIMEDOUT) {
+        bio_set_ops_abs_result(dev, OPS_VERIFY_TIMEOUT);
+        bio_set_notify_abs_mid(dev, NOTIFY_VERIFY_TIMEOUT);
         return ret;
     }
-    bio_set_ops_result(dev, OPS_VERIFY_ERROR);
-    bio_set_notify_mid(dev, NOTIFY_VERIFY_ERROR);
+    if (ret == -ECANCELED) {
+        bio_set_ops_abs_result(dev, OPS_VERIFY_STOP_BY_USER);
+        bio_set_notify_abs_mid(dev, NOTIFY_VERIFY_STOP_BY_USER);
+        return ret;
+    }
+    bio_set_ops_abs_result(dev, OPS_VERIFY_ERROR);
+    bio_set_notify_abs_mid(dev, NOTIFY_VERIFY_ERROR);
     return ret < 0 ? ret : -EIO;
 }
 
@@ -253,18 +262,27 @@ static int piano_identify(bio_dev *dev, OpsActions action, int uid,
     bio_set_dev_status(dev, DEVS_IDENTIFY_DOING);
     ret = ctx->bridge->identify(uid, start, end, &matched);
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    if (ret == 0 && matched >= 0 && matched >= start && matched <= end) {
-        bio_set_ops_result(dev, OPS_IDENTIFY_MATCH);
-        bio_set_notify_mid(dev, NOTIFY_IDENTIFY_MATCH);
-        return matched;
+    if (ret == 0 && uid >= 0 && matched >= 0 && matched >= start &&
+        (end == -1 || matched <= end)) {
+        bio_set_ops_abs_result(dev, OPS_IDENTIFY_MATCH);
+        bio_set_notify_abs_mid(dev, NOTIFY_IDENTIFY_MATCH);
+        /* The bridge returns a slot; libbiometric expects its account. */
+        return uid;
     }
     if (ret == 1) {
-        bio_set_ops_result(dev, OPS_IDENTIFY_NO_MATCH);
-        bio_set_notify_mid(dev, NOTIFY_IDENTIFY_NO_MATCH);
+        bio_set_ops_abs_result(dev, OPS_IDENTIFY_NO_MATCH);
+        bio_set_notify_abs_mid(dev, NOTIFY_IDENTIFY_NO_MATCH);
         return -ENOENT;
     }
-    bio_set_ops_result(dev, OPS_IDENTIFY_ERROR);
-    bio_set_notify_mid(dev, NOTIFY_IDENTIFY_ERROR);
+    if (ret == -ETIMEDOUT || ret == -ECANCELED) {
+        bio_set_ops_abs_result(dev, ret == -ETIMEDOUT ? OPS_IDENTIFY_TIMEOUT :
+                                                        OPS_IDENTIFY_STOP_BY_USER);
+        bio_set_notify_abs_mid(dev, ret == -ETIMEDOUT ? NOTIFY_IDENTIFY_TIMEOUT :
+                                                        NOTIFY_IDENTIFY_STOP_BY_USER);
+        return ret;
+    }
+    bio_set_ops_abs_result(dev, OPS_IDENTIFY_ERROR);
+    bio_set_notify_abs_mid(dev, NOTIFY_IDENTIFY_ERROR);
     return ret < 0 ? ret : -EIO;
 }
 
@@ -291,12 +309,12 @@ static int piano_clean(bio_dev *dev, OpsActions action, int uid,
     ret = ctx->bridge->remove(uid, start, end);
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
     if (ret) {
-        bio_set_ops_result(dev, OPS_CLEAN_FAIL);
-        bio_set_notify_mid(dev, NOTIFY_CLEAN_FAIL);
+        bio_set_ops_abs_result(dev, OPS_CLEAN_FAIL);
+        bio_set_notify_abs_mid(dev, NOTIFY_CLEAN_FAIL);
         return ret;
     }
-    bio_set_ops_result(dev, OPS_CLEAN_SUCCESS);
-    bio_set_notify_mid(dev, NOTIFY_CLEAN_SUCCESS);
+    bio_set_ops_abs_result(dev, OPS_CLEAN_SUCCESS);
+    bio_set_notify_abs_mid(dev, NOTIFY_CLEAN_SUCCESS);
     return 0;
 }
 
@@ -304,22 +322,22 @@ static feature_info *piano_get_feature_list(bio_dev *dev, OpsActions action,
                                             int uid, int start, int end)
 {
     struct piano_ctx *ctx = dev->dev_priv;
-    feature_info *list;
+    feature_info *list = NULL;
 
     (void)action;
     if (bridge_ready(dev))
         return NULL;
     bio_set_dev_status(dev, DEVS_GET_FLIST_DOING);
-    list = ctx->bridge->list(uid, start, end);
+    int status = ctx->bridge->list(uid, start, end, &list);
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    if (list) {
-        bio_set_ops_result(dev, OPS_GET_FLIST_SUCCESS);
-        bio_set_notify_mid(dev, NOTIFY_GET_FLIST_SUCCESS);
+    if (!status) {
+        bio_set_ops_abs_result(dev, OPS_GET_FLIST_SUCCESS);
+        bio_set_notify_abs_mid(dev, NOTIFY_GET_FLIST_SUCCESS);
     } else {
-        bio_set_ops_result(dev, OPS_GET_FLIST_FAIL);
-        bio_set_notify_mid(dev, NOTIFY_GET_FLIST_FAIL);
+        bio_set_ops_abs_result(dev, OPS_GET_FLIST_FAIL);
+        bio_set_notify_abs_mid(dev, NOTIFY_GET_FLIST_FAIL);
     }
-    return list;
+    return status ? NULL : list;
 }
 
 static int piano_stop(bio_dev *dev, int waiting_ms)
@@ -337,8 +355,7 @@ static void piano_free(bio_dev *dev)
 
     if (!ctx)
         return;
-    if (ctx->bridge)
-        ctx->bridge->close();
+    piano_close(dev);
     if (ctx->dl)
         dlclose(ctx->dl);
     free(ctx);
@@ -384,9 +401,7 @@ int ops_configure(bio_dev *dev, GKeyFile *conf)
     ctx->last_error = 0;
     dev->dev_priv = ctx;
     bio_set_drv_api_version(dev);
-    bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    bio_set_ops_result(dev, OPS_COMM_SUCCESS);
-    bio_set_notify_mid(dev, NOTIFY_COMM_IDLE);
+    bio_set_all_abs_status(dev, DEVS_COMM_IDLE, OPS_COMM_SUCCESS, NOTIFY_COMM_IDLE);
     dev->enable = bio_dev_is_enable(dev, conf);
     return 0;
 }

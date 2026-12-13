@@ -26,7 +26,12 @@
 
 ## 管理工具接入
 
-麒麟管理工具从 org.ukui.Biometric 获取设备。插件检查版本 2 的桥接库和独立套接字，旧服务不能接入。构建检查插件结构、回调偏移及符号。helper.c 仅编译操作逻辑，缺少已核实的厂商私有函数表、可信录入授权和每个账号的持久化绑定。未提供可运行的认证守护进程，设备保持未连接。不能把目录、IRQ、超时、空指纹编号或另一账号的回调当作匹配。不允许按整组清除。
+麒麟管理工具从 org.ukui.Biometric 获取设备。插件检查版本 3 的桥接库和独立套接字，旧服务不能接入。构建检查插件结构、回调偏移及符号。helper.c 仅编译操作逻辑，缺少已核实的厂商私有函数表、可信录入授权和每个账号的持久化绑定。未提供可运行的认证守护进程，设备保持未连接。不能把目录、IRQ、超时、空指纹编号或另一账号的回调当作匹配。不允许按整组清除。
+
+### 为什么要保留关闭前的结果
+
+[UKUI 框架](https://github.com/ukui/biometric-authentication/blob/304af369c0f60b1aeb3327b4c3741bc4bf55b62a/src/lib/biometric_common.c#L647-L682) 在操作后调用 ops_close，[服务](https://github.com/ukui/biometric-authentication/blob/304af369c0f60b1aeb3327b4c3741bc4bf55b62a/src/biometric-authenticationd.c#L608-L632) 随后才读取 ops_result。
+[相对结果接口](https://github.com/ukui/biometric-authentication/blob/304af369c0f60b1aeb3327b4c3741bc4bf55b62a/src/lib/biometric_common.c#L960-L1009) 会按当前状态重算百位。插件使用绝对结果和通知，关闭成功只恢复空闲状态，关闭失败覆盖为错误。识别结果向框架返回所属账号，不返回指纹槽号。空列表与查询错误分开。云端用开发头文件和模拟回调验证，真机运行库仍须单独验收。
 
 ## 真机验收
 

@@ -15,8 +15,8 @@
 
 #include <biometric_common.h>
 
-#define BRIDGE_API 2
-#define BRIDGE_SOCKET "/run/piano-fingerprint/goodix-v2.sock"
+#define BRIDGE_API 3
+#define BRIDGE_SOCKET "/run/piano-fingerprint/goodix-v3.sock"
 #define BRIDGE_TIMEOUT_MS 50000
 
 struct piano_bridge {
@@ -30,7 +30,7 @@ struct piano_bridge {
     int (*identify)(int uid, int start, int end, int *matched);
     int (*stop)(int timeout_ms);
     int (*remove)(int uid, int start, int end);
-    feature_info *(*list)(int uid, int start, int end);
+    int (*list)(int uid, int start, int end, feature_info **out);
 };
 
 static int connect_bridge(void)
@@ -192,7 +192,7 @@ static int bridge_identify(int uid, int start, int end, int *matched)
     int value = -1;
     int ret;
 
-    if (uid < 0 || start < 0 || end < start)
+    if (uid < 0 || start < 0 || (end != -1 && end < start))
         return -EINVAL;
     snprintf(cmd, sizeof(cmd), "IDENTIFY %d %d %d", uid, start, end);
     ret = rpc(cmd, &value);
@@ -200,10 +200,9 @@ static int bridge_identify(int uid, int start, int end, int *matched)
         return ret;
     if (value == -1)
         return 1;
-    if (value < start || value > end || !matched)
+    if (value < start || (end != -1 && value > end) || !matched)
         return -EPROTO;
-    if (matched)
-        *matched = value;
+    *matched = value;
     return 0;
 }
 
@@ -222,12 +221,43 @@ static int bridge_remove(int uid, int start, int end)
     return -EOPNOTSUPP;
 }
 
-static feature_info *bridge_list(int uid, int start, int end)
+static int bridge_list(int uid, int start, int end, feature_info **out)
 {
-    /* A directory may exist for a failed enrollment. Only a trusted
-     * per-account enumeration can supply the authoritative binding. */
-    (void)uid; (void)start; (void)end;
-    return NULL;
+    /* Ask only for confirmed enrollment metadata, never a directory or
+     * biometric material. A successful empty list is distinct from a fault. */
+    if (!out || uid < 0 || start < 0 || (end != -1 && end < start))
+        return -EINVAL;
+    *out = NULL;
+    feature_info *head = NULL, **next = &head;
+    int rc;
+    while (end == -1 || start <= end) {
+        char cmd[96];
+        int idx = -1;
+        snprintf(cmd, sizeof(cmd), "NEXT %d %d %d", uid, start, end);
+        rc = rpc(cmd, &idx);
+        if (rc)
+            goto fail;
+        if (idx == -1)
+            break;
+        if (idx < start || (end != -1 && idx > end)) {
+            rc = -EPROTO;
+            goto fail;
+        }
+        *next = bio_sto_new_feature_info(uid, BioT_FingerPrint, "piano_goodix",
+                                         idx, "Piano fingerprint");
+        if (!*next) {
+            rc = -ENOMEM;
+            goto fail;
+        }
+        next = &(*next)->next;
+        start = idx + 1;
+    }
+    *out = head;
+    return 0;
+fail:
+    if (head)
+        bio_sto_free_feature_info_list(head);
+    return rc;
 }
 
 __attribute__((visibility("default")))
