@@ -1,0 +1,52 @@
+name: import-kylin-inputs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-kylin-inputs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-kylin-inputs
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy pinned build inputs from piano-kali
+        shell: bash
+        run: |
+          set -euo pipefail
+          src_repo=dongyanchen-dev/piano-kali
+          src_tag=kylin-inputs-legacy
+          dst_repo="$GITHUB_REPOSITORY"
+          dst_tag=kernel-7.4.0-rc3-piano9
+          tmp="$RUNNER_TEMP/kylin-inputs"
+          rm -rf "$tmp"
+          mkdir -p "$tmp"
+          gh release download "$src_tag" --repo "$src_repo" --dir "$tmp" --clobber
+          if gh release view "$dst_tag" --repo "$dst_repo" >/dev/null 2>&1; then
+            :
+          else
+            gh release create "$dst_tag" \
+              --repo "$dst_repo" \
+              --target "$GITHUB_SHA" \
+              --title "Kylin pinned build inputs" \
+              --notes "Migrated from piano-kali $src_tag."
+          fi
+          for asset in "$tmp"/*; do
+            [ -f "$asset" ] || continue
+            echo "uploading $(basename "$asset")"
+            gh release upload "$dst_tag" "$asset" --repo "$dst_repo" --clobber
+          done
+          ls -lh "$tmp"
