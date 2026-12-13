@@ -9,12 +9,12 @@
   "kernel": {
     "release": "7.4.0-rc4-piano9",
     "asset": "piano-kernel-7.4.0-rc4-piano9.tar.gz",
-    "sha256": "2250e4e69f276b0fbbe6ed7db81eb9543955b3528c51776502d6e8c0c033c033",
+    "sha256": "bfb573d0eec6a32a1316c19844b414eb96bd526308282d5be5bf621e3e1d9c54",
     "upstream": "Linux v7.4-rc4",
     "piano_patch_commit": "1c21cb9895d69c1c5e83ceae68952fedf522644a",
-    "repo": "dongyanchen-dev/piano-kali",
-    "tag": "kernel-7.4.0-rc4-piano9-b211",
-    "origin": "dongyanchen-dev/piano-kali kernel-7.4.0-rc4-piano9-b211"
+    "repo": "dongyanchen-dev/piano-kylin",
+    "tag": "kernel-7.4.0-rc4-piano9-b49058513686",
+    "origin": "dongyanchen-dev/piano-kylin kernel-7.4.0-rc4-piano9-b49058513686"
   },
   "kylin": {
     "release": "Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64",
