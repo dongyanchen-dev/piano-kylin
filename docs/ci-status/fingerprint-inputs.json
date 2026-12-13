@@ -1,0 +1,32 @@
+{
+  "hardware": "NOT_PERFORMED",
+  "image": {
+    "release": "7.4.0-rc4-piano9",
+    "archive": "bfb573d0eec6a32a1316c19844b414eb96bd526308282d5be5bf621e3e1d9c54",
+    "kernel_notes": null,
+    "module_notes": {
+      "mi_fp": null,
+      "smcinvoke": null,
+      "qcomtee": "7be153bca0e22f1da9d543d6aefb620ebe3d4778aa4ff6417cf0f516870474ae"
+    }
+  },
+  "candidate": {
+    "release": "7.4.0-rc4-piano9",
+    "archive": "b450296f1013efa6e60fe0c54167e208cc712babd38f8150d67bfc1aaca4f925",
+    "kernel_notes": "25591aa4225ac5e35669b77db3dca086739eb431d857890490b7f849175ea186",
+    "module_notes": {
+      "mi_fp": "12791313b7aa9fbb544d904545bd6d51b0384f01350a39cf249fc976328e643c",
+      "smcinvoke": "c6046af31733255c5d9ea98a9a8f28f255ecae26df662ef04c8e2315dcd30eeb",
+      "qcomtee": "7be153bca0e22f1da9d543d6aefb620ebe3d4778aa4ff6417cf0f516870474ae"
+    }
+  },
+  "vendor_boot": {
+    "dtb_sha256": "1539cbeac43b0dcdb004ae78f3d7684ac07b371ec6ed11eee33030c4d0efa729",
+    "sensor": false,
+    "l9b": false,
+    "pins": false
+  },
+  "source": "2dcedf216fed264e0579864d7401c80875fb53c1",
+  "run": "49113531029",
+  "check": "success"
+}
