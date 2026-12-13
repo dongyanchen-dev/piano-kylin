@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""把「插了 OTG/扩展坞」这件事接到 USB 角色切换上。
+
+背景：mainline 的 pmic-glink UCSI 只报 Type-C 状态，没人据此拨 DRD；Android 那边
+是 xiaomi_mca 在充电器状态变化时顺手切的。于是 OTG 线/扩展坞插上去，sc8541 抬了
+5V（dmesg 里 `OTG action 1`），但 /sys/class/usb_role/*/role 一直是 device，
+xHCI 不注册，U 盘/键鼠/手机全部不认。手工 `echo host` 之后 usb1/usb2 立刻出现。
+
+判据（任一成立就当主机）：
+  1. /sys/class/power_supply/xiaomi-mca-usb/otg_plugin == 1   ← mca 认出了 OTG 转接头
+  2. /sys/class/typec/port0/data_role 的当前值（方括号里那个）是 host
+     ← 扩展坞/DRP 对端协商出来的数据角色
+
+两个都不成立就回到 device（普通充电器/电脑线走这条）。
+
+注意：`piano-usbotg` 只切**数据角色**。要「边充边用」，扩展坞必须支持 PD 直通；
+普通 OTG 转接头是平板反过来给外设供电，电量会掉。
+"""
+import glob
+import pathlib
+import re
+import sys
+import time
+
+ROLE_GLOB = '/sys/class/usb_role/*/role'
+MCA = pathlib.Path('/sys/class/power_supply/xiaomi-mca-usb')
+TYPEC = pathlib.Path('/sys/class/typec/port0')
+POLL = 0.5
+
+
+def role_path():
+    for path in sorted(glob.glob(ROLE_GLOB)):
+        return pathlib.Path(path)
+    return None
+
+
+def read_text(path, default=''):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return default
+
+
+def otg_plugin():
+    return read_text(MCA / 'otg_plugin', '0') == '1'
+
+
+def typec_current(name):
+    """sysfs 形如 'host [device]'，方括号内是当前角色。"""
+    match = re.search(r'\[([^\]]+)\]', read_text(TYPEC / name))
+    return match.group(1).strip() if match else ''
+
+
+def main():
+    role = role_path()
+    if role is None:
+        print('piano-usbotg: no usb_role switch found', file=sys.stderr)
+        return 1
+    applied = None
+    while True:
+        plugin = otg_plugin()
+        data_role = typec_current('data_role')
+        power_role = typec_current('power_role')
+        # 判据三选一：mca 认出 OTG 转接头 / UCSI 协商出主机数据角色 / 平板正在对外供电
+        want = 'host' if (plugin or data_role == 'host' or power_role == 'source') else 'device'
+        if want != applied:
+            current = read_text(role)
+            if current != want:
+                try:
+                    role.write_text(want)
+                except OSError as error:
+                    print(f'piano-usbotg: cannot set {want}: {error}', file=sys.stderr, flush=True)
+                    applied = None
+                    time.sleep(POLL)
+                    continue
+            print(f'piano-usbotg: {want} (otg_plugin={int(plugin)} typec_data={data_role or "-"} '
+                  f'power_role={power_role or "-"})', flush=True)
+            applied = want
+        time.sleep(POLL)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Piano PulseAudio 16.1 launcher for the four-speaker layout.
+#
+# The stock PulseAudio 13.99.1 that ships with Kylin V10 GFB cannot open this
+# codec: alsa-sink.c bails out with
+#     "Failed to find any supported sample formats"
+# even though the PCM reports S16_LE / RW_INTERLEAVED / MMAP_INTERLEAVED.
+# Two settings make the probe succeed:
+#     tsched=0  mmap=0      (no timer-based scheduling, no mmap path)
+#
+# Speaker slot mapping measured on the hardware:
+#     slot0 = top-left, slot1 = bottom-left,
+#     slot2 = top-right, slot3 = bottom-right
+# so the channel map is front-left, rear-left, front-right, rear-right.
+# Using the "natural" FL,FR,RL,RR order leaves two of the four amplifiers silent.
+#
+# B is the PulseAudio 16.1 build tree; module-alsa-sink is only available there.
+B=/home/kylin/src/pa/pulseaudio-16.1/build
+
+export XDG_RUNTIME_DIR=/run/user/1000
+export LD_LIBRARY_PATH=$B/src/modules/alsa:$B/src/modules:$B/src/pulse:$B/src/pulsecore:$B/src
+
+exec sg audio -c "$B/src/daemon/pulseaudio --start --exit-idle-time=-1 \
+  -L \"module-alsa-sink device=hw:0,0 sink_name=piano tsched=0 mmap=0 \
+      channels=4 channel_map=front-left,rear-left,front-right,rear-right\""

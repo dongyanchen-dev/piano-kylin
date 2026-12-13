@@ -1,0 +1,5 @@
+# Append this section to /etc/biometric-auth/biometric-drivers.conf.
+# The daemon loads Driver with dlopen() and calls its ops_configure().
+[piano_goodix]
+Enable=true
+Driver=/usr/lib/biometric-authentication/drivers/piano_goodix.so

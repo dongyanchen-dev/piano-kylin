@@ -1,0 +1,4 @@
+# 电池保养开关需要写 sysfs（charge_control_* 只有 root 能写）。
+# 只放行这一个脚本；麒麟默认用户已加入 sudo 组。
+# 且脚本本身只接受 on/off/toggle/status 四个参数。
+%sudo ALL=(root) NOPASSWD: /usr/local/bin/piano-charge-limit

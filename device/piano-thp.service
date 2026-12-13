@@ -1,0 +1,23 @@
+[Unit]
+Description=Piano touchscreen input processing
+# Started only by udev (71-piano.rules SYSTEMD_WANTS) once the touch node exists.
+# There is no [Install] section: a boot target that wanted this unit would wait
+# DefaultDeviceTimeoutSec for a node that a kernel or DT variant never creates.
+BindsTo=dev-piano\x2dtouch.device
+# systemd 245 (Kylin V10) has no RestartSteps: allow unlimited restarts and
+# let the calibration unit run first, otherwise the daemon exits on first boot
+# before the ODM extraction has written /etc/piano/thp-calibration.json.
+StartLimitIntervalSec=0
+Wants=piano-thp-calibrate.service
+After=dev-piano\x2dtouch.device piano-thp-calibrate.service
+Before=display-manager.service
+
+[Service]
+Type=simple
+# If neither the built-in JSON nor the ODM partition is available, wait instead
+# of crash-looping; dropping the file in and restarting the unit fixes it.
+TimeoutStartSec=infinity
+ExecStartPre=/bin/sh -c 'until [ -s /etc/piano/thp-calibration.json ]; do echo "piano-thp: waiting for /etc/piano/thp-calibration.json"; sleep 5; done'
+ExecStart=/usr/libexec/piano/piano-thp-live /etc/piano/thp-calibration.json /dev/piano-touch
+Restart=on-failure
+RestartSec=2

@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=电池保养
+Comment=充电上限 80% 开关
+Exec=/usr/local/bin/piano-charge-limit toggle
+Icon=battery-good-charging
+Terminal=false
+Categories=System;Settings;
+Actions=On;Off;Status;
+
+[Desktop Action On]
+Name=开启保养（上限 80%）
+Exec=/usr/local/bin/piano-charge-limit on
+
+[Desktop Action Off]
+Name=关闭保养（上限 100%）
+Exec=/usr/local/bin/piano-charge-limit off
+
+[Desktop Action Status]
+Name=查看当前状态
+Exec=/usr/local/bin/piano-charge-limit-show

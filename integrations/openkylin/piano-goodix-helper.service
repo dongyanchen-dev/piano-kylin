@@ -1,0 +1,27 @@
+[Unit]
+Description=Piano Goodix fingerprint HAL bridge
+After=local-fs.target piano-fingerprint.service
+Before=biometric-authentication.service
+Wants=piano-fingerprint.service
+ConditionPathExists=/dev/xiaomi-fp
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/piano-fingerprint/piano-goodix-helper
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=piano-fingerprint
+RuntimeDirectoryMode=0700
+StateDirectory=piano-fingerprint
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/piano-fingerprint /var/lib/piano-fingerprint
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+
+[Install]
+WantedBy=multi-user.target

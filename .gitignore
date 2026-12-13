@@ -1,0 +1,10 @@
+out/
+.work/
+artifacts/
+*.img
+*.img.zst
+*.iso
+*.tar.gz
+*.tar.xz
+*.deb
+__pycache__/

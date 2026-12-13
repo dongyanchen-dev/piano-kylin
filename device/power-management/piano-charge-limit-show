@@ -1,0 +1,13 @@
+#!/bin/sh
+# Show the battery-care state in whatever dialog the desktop provides.
+msg=$(/usr/local/bin/piano-charge-limit status)
+if command -v notify-send >/dev/null 2>&1; then
+    exec notify-send -a '''电池保养''' -i battery-good-charging '''电池保养''' "$msg"
+fi
+if command -v kdialog >/dev/null 2>&1; then
+    exec kdialog --title '''电池保养''' --msgbox "$msg"
+fi
+if command -v zenity >/dev/null 2>&1; then
+    exec zenity --info --title='''电池保养''' --text="$msg"
+fi
+printf '%s\n' "$msg"
