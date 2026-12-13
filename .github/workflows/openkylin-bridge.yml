@@ -8,6 +8,11 @@ on:
       - 'integrations/openkylin/piano_goodix/bridge.c'
       - 'integrations/openkylin/piano_goodix/helper.c'
       - 'integrations/openkylin/piano_goodix/piano_goodix.c'
+      - 'integrations/openkylin/install.sh'
+      - 'integrations/openkylin/install-bridge.sh'
+      - 'integrations/openkylin/piano-goodix-helper.service'
+      - 'integrations/openkylin/biometric-drivers.conf.snippet'
+      - 'integrations/openkylin/README.md'
       - '.github/workflows/openkylin-bridge.yml'
   workflow_dispatch:
 
@@ -134,6 +139,8 @@ jobs:
     needs: [adapter, helper]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: piano-openkylin-adapter
@@ -147,6 +154,11 @@ jobs:
       - name: Record hashes and layout
         run: |
           set -euo pipefail
+          cp integrations/openkylin/install.sh \
+             integrations/openkylin/install-bridge.sh \
+             integrations/openkylin/piano-goodix-helper.service \
+             integrations/openkylin/biometric-drivers.conf.snippet \
+             integrations/openkylin/README.md out/
           file out/*
           for name in piano_goodix.so libpiano_goodix_bridge.so piano-goodix-helper; do
             test -s "out/$name"
@@ -159,6 +171,22 @@ jobs:
           name: piano-openkylin-bridge
           path: out/
           if-no-files-found: error
+
+      - name: Publish latest fingerprint bridge bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=fingerprint-bridge-latest
+          title='Piano OpenKylin fingerprint bridge'
+          notes="Built from ${GITHUB_SHA}. Hardware validation: NOT_PERFORMED."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$title" --notes "$notes"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" \
+              --title "$title" --notes "$notes" --prerelease
+          fi
+          gh release upload "$tag" out/* --clobber
 
   record-log:
     needs: [adapter, helper]
