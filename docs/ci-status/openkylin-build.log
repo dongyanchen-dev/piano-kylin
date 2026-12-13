@@ -1,5 +1,15 @@
-source=8fa00ead08d177b1a752204d3bf7762c47e9147b run=49095236026
+source=d7187765a0a8b1cafc4f62828edf9f3b4543e354 run=49095465968
+===== adapter.log =====
+headers.deb: OK
+libbiometric structure and API checks passed
+GLIBC_2.17
+GLIBC_2.17
+    20: 00000000000009f4   380 FUNC    GLOBAL DEFAULT   11 ops_configure
+    79: 00000000000009f4   380 FUNC    GLOBAL DEFAULT   11 ops_configure
+    17: 0000000000011d98    88 OBJECT  GLOBAL DEFAULT   18 piano_goodix_bridge
+    78: 0000000000011d98    88 OBJECT  GLOBAL DEFAULT   18 piano_goodix_bridge
 ===== helper.log =====
+Offline mocks only. No physical device or account tested.
 stage=vendor-client begin
 stage=vendor-client result=0 errno_hint=0
 stage=open-loader begin
@@ -176,4 +186,4 @@ offline protocol and biometric outcome checks passed
 NDK=/usr/local/lib/android/sdk/ndk/30.0.16248370
   Machine:                           AArch64
   0x000000000000001d (RUNPATH)         Library runpath: [/opt/andsim/bionic:/opt/andsim]
-{"conclusion":"failure","databaseId":49094163695,"headSha":"57af16853782cb0b1549a02a06b24fe62bdfd04b","status":"completed","url":"https://github.com/dongyanchen-dev/piano-kylin/actions/runs/49094163695"}
+{"conclusion":"","headSha":"cc3f4a62a86a8d5b651ea7d6694ef8f2aee92c7b","status":"in_progress","steps":[{"conclusion":"success","name":"Set up job","status":"completed"},{"conclusion":"success","name":"Run actions/checkout@v4","status":"completed"},{"conclusion":"success","name":"Test GPU patch application guards","status":"completed"},{"conclusion":"success","name":"Install toolchain","status":"completed"},{"conclusion":"success","name":"Restore ccache","status":"completed"},{"conclusion":"","name":"Fetch the piano patch source","status":"in_progress"},{"conclusion":"","name":"Rebase the piano patches onto the target baseline","status":"pending"},{"conclusion":"","name":"Apply the pinned GPU reclaim and fence fixes","status":"pending"},{"conclusion":"","name":"Patch the GPU chip id reported to userspace","status":"pending"},{"conclusion":"","name":"Prepare source tree and apply board fixes","status":"pending"},{"conclusion":"","name":"Wire the piano sensor and vendor transport into rc4","status":"pending"},{"conclusion":"","name":"Merge kernel config","status":"pending"},{"conclusion":"","name":"Verify the hardware stack","status":"pending"},{"conclusion":"","name":"Verify GPU fixes survived","status":"pending"},{"conclusion":"","name":"Compile fingerprint objects and validate the board first","status":"pending"},{"conclusion":"","name":"Build Image, DTB and modules","status":"pending"},{"conclusion":"","name":"Record kernel inputs and hashes","status":"pending"},{"conclusion":"","name":"Publish kernel release","status":"pending"},{"conclusion":"","name":"Run actions/upload-artifact@v4","status":"pending"},{"conclusion":"","name":"Post Restore ccache","status":"pending"},{"conclusion":"","name":"Post Run actions/checkout@v4","status":"pending"}],"url":"https://github.com/dongyanchen-dev/piano-kylin/actions/runs/49095377532"}
