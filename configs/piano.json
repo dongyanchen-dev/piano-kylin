@@ -7,16 +7,18 @@
     "soc": "SM8750P"
   },
   "kernel": {
-    "release": "7.4.0-rc3-piano9",
-    "asset": "piano-kernel-7.4.0-rc3-piano9.tar.gz",
-    "sha256": "5df8b11e122b2fee108692082f9889ee5ce9a5a31004b5607832a7e646528bf1",
-    "upstream": "Linux v7.4-rc3",
+    "release": "7.4.0-rc4-piano9",
+    "asset": "piano-kernel-7.4.0-rc4-piano9.tar.gz",
+    "sha256": "2250e4e69f276b0fbbe6ed7db81eb9543955b3528c51776502d6e8c0c033c033",
+    "upstream": "Linux v7.4-rc4",
     "piano_patch_commit": "1c21cb9895d69c1c5e83ceae68952fedf522644a",
-    "origin": "dongyanchen-dev/piano-kali kylin-next"
+    "repo": "dongyanchen-dev/piano-kali",
+    "tag": "kernel-7.4.0-rc4-piano9-b211",
+    "origin": "dongyanchen-dev/piano-kali kernel-7.4.0-rc4-piano9-b211"
   },
   "kylin": {
     "release": "Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64",
-    "iso_url": "https://distro-images.kylinos.cn:8802/web_pungi/download/share/y1amewTbKfjrNHMqRAdGDs9uUZl4BkVI/Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64.iso",
+    "iso_url": "https://distro-images.kylinos.cn:8802/web-pungi/download/share/y1amewTbKfjrNHMqRAdGDs9uUZl4BkVI/Kylin-Desktop-V10-GFB-Release-JICAI_03-2207-Build14-arm64.iso",
     "iso_sha256": "1cd8691ec80c9c7c62222c4061c1420f6558654f63c89640aa8e9be1c0f4fd3c",
     "base": "Ubuntu 20.04 / glibc 2.31 / systemd 245 / UKUI 3.1",
     "default_user": "kylin",
