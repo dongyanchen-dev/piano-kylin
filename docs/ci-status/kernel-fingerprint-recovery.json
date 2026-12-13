@@ -1,0 +1,10 @@
+{
+  "build": "49095377532",
+  "source": "cc3f4a62a86a8d5b651ea7d6694ef8f2aee92c7b",
+  "recovery": "49112193514",
+  "fetch": "success",
+  "verify": "success",
+  "publish": "success",
+  "sha256": "b450296f1013efa6e60fe0c54167e208cc712babd38f8150d67bfc1aaca4f925",
+  "hardware": "NOT_PERFORMED"
+}
