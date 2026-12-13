@@ -951,6 +951,27 @@ static long process_invoke_req(struct file *filp, unsigned int cmd,
 	if (ret)
 		goto out;
 
+	/*
+	 * Diagnostic: dump what QTEE wrote back into the shared input buffer.
+	 * Some TZ builds answer with status 0 but leave the object handle in a
+	 * slot the driver does not read, which surfaces as -EINVAL downstream.
+	 */
+	{
+		const u32 *w = in_shm.vaddr;
+
+		pr_info("inq: cxt=%08x op=%08x counts=%08x a0=%08x a1=%08x a2=%08x a3=%08x\n",
+			w[0], w[1], w[2], w[3], w[4], w[5], w[6]);
+		pr_info("inq2: %08x %08x %08x %08x %08x %08x %08x %08x\n",
+			w[7], w[8], w[9], w[10], w[11], w[12], w[13], w[14]);
+		pr_info("inq: tz result=%d\n", req.result);
+		{
+			const u32 *o = out_shm.vaddr;
+
+			pr_info("outq: %08x %08x %08x %08x %08x %08x\n",
+				o[0], o[1], o[2], o[3], o[4], o[5]);
+		}
+	}
+
 	/* QTEE updates the original message. out_shm is for callbacks only. */
 	stage = "marshal-out";
 	if (!req.result) {
