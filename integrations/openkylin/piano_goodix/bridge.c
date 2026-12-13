@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* glibc-side client for the Bionic Goodix helper. */
-#include <dirent.h>
+#define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -15,10 +15,9 @@
 
 #include <biometric_common.h>
 
-#define BRIDGE_API 1
-#define BRIDGE_SOCKET "/run/piano-fingerprint/goodix.sock"
-#define TEMPLATE_ROOT "/var/lib/piano-fingerprint/templates"
-#define BRIDGE_TIMEOUT_MS 45000
+#define BRIDGE_API 2
+#define BRIDGE_SOCKET "/run/piano-fingerprint/goodix-v2.sock"
+#define BRIDGE_TIMEOUT_MS 50000
 
 struct piano_bridge {
     uint32_t api_version;
@@ -54,6 +53,13 @@ static int connect_bridge(void)
         close(fd);
         return err;
     }
+    struct ucred peer;
+    socklen_t len = sizeof(peer);
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &len) ||
+        len != sizeof(peer) || peer.uid != 0) {
+        close(fd);
+        return -EACCES;
+    }
     return fd;
 }
 
@@ -62,7 +68,7 @@ static int write_all(int fd, const void *buf, size_t len)
     const char *p = buf;
 
     while (len) {
-        ssize_t n = write(fd, p, len);
+        ssize_t n = send(fd, p, len, MSG_NOSIGNAL);
 
         if (n < 0) {
             if (errno == EINTR)
@@ -71,26 +77,6 @@ static int write_all(int fd, const void *buf, size_t len)
         }
         if (!n)
             return -EIO;
-        p += n;
-        len -= (size_t)n;
-    }
-    return 0;
-}
-
-static int read_all(int fd, void *buf, size_t len)
-{
-    char *p = buf;
-
-    while (len) {
-        ssize_t n = read(fd, p, len);
-
-        if (n < 0) {
-            if (errno == EINTR)
-                continue;
-            return -errno;
-        }
-        if (!n)
-            return -ECONNRESET;
         p += n;
         len -= (size_t)n;
     }
@@ -116,6 +102,8 @@ static int read_line(int fd, char *line, size_t size)
             line[used] = '\0';
             return 0;
         }
+        if (c < ' ' || c > '~')
+            return -EPROTO;
         line[used++] = c;
     }
     return -EMSGSIZE;
@@ -137,41 +125,14 @@ static int command(const char *cmd, char *reply, size_t size)
     return ret;
 }
 
-static int parse_result(const char *reply)
-{
-    char *end;
-    long value;
-
-    if (!strcmp(reply, "OK"))
-        return 0;
-    if (strncmp(reply, "ERR ", 4))
-        return -EPROTO;
-    errno = 0;
-    value = strtol(reply + 4, &end, 10);
-    if (errno || *end || value <= 0 || value > 4096)
-        return -EPROTO;
-    return -(int)value;
-}
+#include "reply.h"
 
 static int rpc(const char *cmd, int *value)
 {
     char reply[64];
     int ret = command(cmd, reply, sizeof(reply));
 
-    if (ret)
-        return ret;
-    if (value && reply[0] == 'V' && reply[1] == ' ') {
-        char *end;
-        long parsed;
-
-        errno = 0;
-        parsed = strtol(reply + 2, &end, 10);
-        if (errno || *end || parsed < -4096 || parsed > 4096)
-            return -EPROTO;
-        *value = (int)parsed;
-        return 0;
-    }
-    return parse_result(reply);
+    return ret ? ret : parse_reply(reply, value);
 }
 
 static int bridge_probe(void)
@@ -179,7 +140,8 @@ static int bridge_probe(void)
     int value = 0;
     int ret = rpc("PING", &value);
 
-    return ret ? ret : value;
+    if (ret) return ret;
+    return (value == 0 || value == 1) ? value : -EPROTO;
 }
 
 static int bridge_open(void)
@@ -194,38 +156,9 @@ static int bridge_close(void)
 
 static int bridge_capture(char **data, size_t *len)
 {
-    char reply[64];
-    int fd;
-    int size = 0;
-    int ret = -EIO;
-
-    *data = NULL;
-    *len = 0;
-    fd = connect_bridge();
-    if (fd < 0)
-        return fd;
-    if (write_all(fd, "CAPTURE\n", 8))
-        goto out;
-    if (read_line(fd, reply, sizeof(reply)))
-        goto out;
-    if (strncmp(reply, "OK ", 3) || sscanf(reply + 3, "%d", &size) != 1 ||
-        size <= 0 || size > 65536)
-        goto out;
-    *data = malloc((size_t)size);
-    if (!*data) {
-        ret = -ENOMEM;
-        goto out;
-    }
-    if (read_all(fd, *data, (size_t)size)) {
-        free(*data);
-        *data = NULL;
-        goto out;
-    }
-    *len = (size_t)size;
-    ret = 0;
-out:
-    close(fd);
-    return ret;
+    if (data) *data = NULL;
+    if (len) *len = 0;
+    return -EOPNOTSUPP;
 }
 
 static int bridge_enroll(int uid, int idx, const char *name)
@@ -249,7 +182,8 @@ static int bridge_verify(int uid, int idx)
         return -EINVAL;
     snprintf(cmd, sizeof(cmd), "VERIFY %d %d", uid, idx);
     ret = rpc(cmd, &value);
-    return ret ? ret : value;
+    if (ret) return ret;
+    return (value == 0 || value == 1) ? value : -EPROTO;
 }
 
 static int bridge_identify(int uid, int start, int end, int *matched)
@@ -264,8 +198,10 @@ static int bridge_identify(int uid, int start, int end, int *matched)
     ret = rpc(cmd, &value);
     if (ret)
         return ret;
-    if (value < 0)
+    if (value == -1)
         return 1;
+    if (value < start || value > end || !matched)
+        return -EPROTO;
     if (matched)
         *matched = value;
     return 0;
@@ -281,99 +217,17 @@ static int bridge_stop(int timeout_ms)
 
 static int bridge_remove(int uid, int start, int end)
 {
-    char cmd[96];
-
-    if (uid < 0 || start < 0 || end < start)
-        return -EINVAL;
-    snprintf(cmd, sizeof(cmd), "REMOVE %d %d %d", uid, start, end);
-    return rpc(cmd, NULL);
-}
-
-static int numeric_name(const char *name)
-{
-    char *end;
-
-    if (!name[0])
-        return 0;
-    errno = 0;
-    (void)strtol(name, &end, 10);
-    return !errno && !*end;
-}
-
-static int template_present(const char *uid_path, const char *idx)
-{
-    char path[512];
-    DIR *dir;
-    struct dirent *entry;
-    int found = 0;
-
-    if (snprintf(path, sizeof(path), "%s/%s", uid_path, idx) >=
-        (int)sizeof(path))
-        return 0;
-    dir = opendir(path);
-    if (!dir)
-        return 0;
-    while ((entry = readdir(dir))) {
-        if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..")) {
-            found = 1;
-            break;
-        }
-    }
-    closedir(dir);
-    return found;
+    /* No wildcard removal, even for a request covering a single slot. */
+    (void)uid; (void)start; (void)end;
+    return -EOPNOTSUPP;
 }
 
 static feature_info *bridge_list(int uid, int start, int end)
 {
-    feature_info *head = NULL;
-    feature_info **tail = &head;
-    DIR *users;
-
-    if (start < 0 || end < start)
-        return NULL;
-    users = opendir(TEMPLATE_ROOT);
-    if (!users)
-        return NULL;
-    for (struct dirent *user; (user = readdir(users));) {
-        char user_path[256];
-        DIR *indices;
-        long user_id;
-
-        if (!numeric_name(user->d_name))
-            continue;
-        user_id = strtol(user->d_name, NULL, 10);
-        if (uid >= 0 && user_id != uid)
-            continue;
-        if (snprintf(user_path, sizeof(user_path), "%s/%s", TEMPLATE_ROOT,
-                     user->d_name) >= (int)sizeof(user_path))
-            continue;
-        indices = opendir(user_path);
-        if (!indices)
-            continue;
-        for (struct dirent *index; (index = readdir(indices));) {
-            long index_id;
-            feature_info *info;
-
-            if (!numeric_name(index->d_name))
-                continue;
-            index_id = strtol(index->d_name, NULL, 10);
-            if (index_id < start || index_id > end ||
-                !template_present(user_path, index->d_name))
-                continue;
-            info = bio_sto_new_feature_info((int)user_id,
-                                            BioT_FingerPrint,
-                                            "piano_goodix",
-                                            (int)index_id,
-                                            "Piano fingerprint");
-            if (!info)
-                continue;
-            *tail = info;
-            tail = &info->next;
-        }
-        closedir(indices);
-    }
-    closedir(users);
-    return head;
+    /* A directory may exist for a failed enrollment. Only a trusted
+     * per-account enumeration can supply the authoritative binding. */
+    (void)uid; (void)start; (void)end;
+    return NULL;
 }
 
 __attribute__((visibility("default")))

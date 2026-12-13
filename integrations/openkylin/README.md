@@ -1,52 +1,37 @@
-# OpenKylin 侧边指纹接入
+# 小米平板 8 Pro 麒麟侧边 Goodix
 
-该目录只做 OpenKylin 生物识别框架接入，不改 PAM、认证开关或已有指纹模板。
+**目前只有诊断候选，不能用于登录。** 旧版 fingerprint-bridge-latest 未验证私有函数表和真实匹配，勿安装或启用。新的诊断包不含安装器、后台服务、厂商库、固件、指纹或认证配置。不要把诊断程序放到旧服务的 ExecStart。
 
-## 为什么管理工具看不到侧边传感器
+## 如何区分这些返回值
 
-管理工具通过 `org.ukui.Biometric` 获取设备。服务读取
-`/etc/biometric-auth/biometric-drivers.conf`，用 `dlopen()` 加载每一项的 `Driver`，
-再调用插件的 `ops_configure()` 和 `ops_discover()`。当前系统里的 USB 驱动不会发现
-Piano 的 TEE 侧边传感器，所以列表中只有 USB 和微信认证设备。
+| 位置 | 观察到的值 | 能得出的结论 |
+| --- | --- | --- |
+| 厂商客户端或驱动 | -22 或 errno 22 | 需看错误阶段。还没取得客户端时，不能归因于固件。 |
+| UID 122 的 op 2 | 17 | lookupTA 没找到内嵌镜像。 |
+| UID 122 的 op 2 | 23 | 应用未加载。关闭控制句柄后再查，无法验证上一个会话是否保持。 |
+| UID 122 的 op 1 | 0 且有控制对象 | loadFromBuffer 本次成功。仍须在持有对象时查询，再打开 HAL。 |
+| QTEE 版本 | 0.0.0 | 版本查询失败可能留下初值，单凭此行无法认定引导失败。 |
 
-## 插件边界
+依据为 [AppLoader 接口](https://github.com/yzddmr6/xiaomipad-8pro-mainline/blob/main/device/keyboard/auth/include/IQSEEComCompatAppLoader.h) 和 [Linux rc4 的客户端检查、版本查询和探测](https://github.com/torvalds/linux/blob/v7.4-rc4/drivers/tee/qcomtee/call.c#L636-L764)。
+[空凭据只供内核使用](https://github.com/torvalds/linux/blob/v7.4-rc4/drivers/tee/qcomtee/call.c#L359-L386)。历史 shim 在云端隔离，不链接、不预加载。使用厂商自己的凭据、fdsan、CFI 和签名验证。
 
-`piano_goodix.c` 是 OpenKylin 驱动插件。它通过
-`/usr/local/lib/piano-fingerprint/libpiano_goodix_bridge.so` 使用 Goodix 厂商 HAL；
-桥接库再与 Bionic 辅助进程通信。这样 glibc 的认证服务不会直接加载 Bionic 厂商库。
+## 一次诊断的边界
 
-桥接库不存在、API 版本不符或探测失败时，`ops_discover()` 返回 0，不显示设备。
-只有厂商 HAL 能真实打开并完成录入/验证后才允许它返回连接状态。
+只有设备主人另外同意真机测试后，才可在 B 槽麒麟进行。先核对候选包摘要、内核 notes、模块和当前设备树。相同的 7.4.0-rc4-piano9 字符串不足以确认兼容。保留原启动保护。内建指纹节点和旧动态 overlay 不能叠加使用。不要把 desktop DTB 当成 vendor_boot 刷入。
 
-## 配置
+* `piano-goodix-check --preflight` 只检查运行条件和 DMA 堆节点，不调用 TEE。需要受信的 /opt/andsim 运行环境、原厂 libminkdescriptor.so 与 fingerprint.goodix.so。工具不处理用户提供的任意库路径，运行环境不能预加载旧 shim。缺少 qcom,qseecom 堆可能影响后续 HAL 分配，不能用普通堆冒充。
+* `--check-once` 最多执行一次厂商客户端初始化，打开 UID 122，先查 gfpia。仅查询返回 17 或 23 时，才从受保护的 /usr/local/lib/piano-fingerprint/gfpia.elf 读取本板原厂 11681880 字节镜像供安全环境验证。镜像必须事先经授权在设备端准备，程序不挂载分区。加载返回 16 时仅复查。签名、权限、传输、忙或无效对象错误均停止。
+* 在控制对象存活时执行厂商 HAL 公共 open/close，之后逆序释放。没有手指操作，不选择用户组，不读写模板。记录最后一个阶段和数字结果即可，不上传设备日志。进程异常或超时后停止，不循环尝试。
+* 若停在 vendor-client，按驱动的 validate、alloc-in、alloc-out、marshal-in、scm、service、marshal-out 区分失败位置。若没有驱动调用记录，应先查运行库或凭据回调。若复查成功而 HAL 打开失败，核对厂商监听器、DMA 堆及共享内存，勿继续反复加载固件。
 
-配置文件加入：
+## 管理工具接入
 
-```ini
-[piano_goodix]
-Enable=true
-Driver=/usr/lib/biometric-authentication/drivers/piano_goodix.so
-```
+麒麟管理工具从 org.ukui.Biometric 获取设备。插件检查版本 2 的桥接库和独立套接字，旧服务不能接入。构建检查插件结构、回调偏移及符号。helper.c 仅编译操作逻辑，缺少已核实的厂商私有函数表、可信录入授权和每个账号的持久化绑定。未提供可运行的认证守护进程，设备保持未连接。不能把目录、IRQ、超时、空指纹编号或另一账号的回调当作匹配。不允许按整组清除。
 
-安装时先备份原配置，不覆盖已有用户数据：
+## 真机验收
 
-```sh
-sudo sh integrations/openkylin/install.sh /path/to/piano_goodix.so
-```
-
-安装脚本不自动重启服务。需要重新加载插件时，应先确认没有正在进行的指纹操作。
-
-## 云端检查
-
-`.github/workflows/openkylin-fingerprint.yml` 下载固定版本的 OpenKylin rc20 开发头文件，
-编译插件并检查 `ops_configure` 导出符号。产物是 ARM64 `.so`。
-
-## 验收门槛
-
-1. `GetDrvList` 出现唯一 `piano_goodix`，且 `GetDevList` 显示已连接。
-2. 管理工具中真实录入手指出新模板，重新打开后仍存在。
-3. 同一手指验证返回 `OPS_VERIFY_MATCH`。
-4. 未录入的另一根手指返回 `OPS_VERIFY_NO_MATCH`。
-5. 用户取消后停止采集，并重新验证成功。
-
-设备节点存在、中断计数增加、固件加载成功都不能替代以上结果。
+1. GetDrvList 仅列出一个 piano_goodix，GetDevList 显示该设备已连接。
+2. 管理工具通过正式授权录入新手指，关闭重开仍能看到记录。
+3. 同指得到验证结果 300，未录入手指得到结果 301。使用操作结果字段，不能用状态字段代替。
+4. 取消得到 303，再用同指验证仍得到 300。超时或错误单独记录。
+5. 保留原有密码、指纹和 A 槽。任何刷写、切槽或重启需另行确认。

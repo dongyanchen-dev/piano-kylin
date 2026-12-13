@@ -1,42 +1,39 @@
-# Build the OpenKylin adapter, bridge and Bionic helper.
+# ABI checks and manual Goodix diagnostic. No authentication bundle.
 name: openkylin-bridge
 
 on:
   push:
     branches: [main]
     paths:
-      - 'integrations/openkylin/piano_goodix/bridge.c'
-      - 'integrations/openkylin/piano_goodix/helper.c'
-      - 'integrations/openkylin/piano_goodix/piano_goodix.c'
-      - 'integrations/openkylin/install.sh'
-      - 'integrations/openkylin/install-bridge.sh'
-      - 'integrations/openkylin/piano-goodix-helper.service'
-      - 'integrations/openkylin/biometric-drivers.conf.snippet'
-      - 'integrations/openkylin/README.md'
+      - 'integrations/openkylin/**'
       - '.github/workflows/openkylin-bridge.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   adapter:
-    # Build the glibc plugin and bridge natively for the ARM64 target.
+    # Target glibc 2.31 on ARM64, including libdl before its glibc 2.34 merge.
     runs-on: ubuntu-24.04-arm
+    container: debian:bullseye
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang binutils pkg-config libglib2.0-dev libusb-1.0-0-dev libsqlite3-dev
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            curl ca-certificates clang binutils pkg-config libglib2.0-dev libusb-1.0-0-dev libsqlite3-dev
 
       - name: Fetch pinned OpenKylin biometric headers
         shell: bash
         run: |
           set -euo pipefail
-          log="$RUNNER_TEMP/openkylin-build.log"
+          log="$RUNNER_TEMP/adapter.log"
           : > "$log"
           {
             mkdir -p "$RUNNER_TEMP/kylin-bio"
@@ -52,18 +49,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          log="$RUNNER_TEMP/openkylin-build.log"
+          log="$RUNNER_TEMP/adapter.log"
           {
             root="$RUNNER_TEMP/kylin-bio/root"
             inc="-isystem $root/usr/include/libbiometric"
             pkgs="$(pkg-config --cflags glib-2.0 gio-2.0 libusb-1.0 sqlite3)"
             mkdir -p out
+            src=integrations/openkylin/piano_goodix
+            clang -std=gnu11 -Wall -Wextra -Werror $inc $pkgs -fsyntax-only "$src/check-kylin-biometric-abi.c"
+            echo 'libbiometric structure and API checks passed'
             clang -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -shared \
               $inc $pkgs integrations/openkylin/piano_goodix/piano_goodix.c \
-              -o out/piano_goodix.so
+              -ldl -o out/piano_goodix.so
             clang -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -shared \
               $inc $pkgs integrations/openkylin/piano_goodix/bridge.c \
               -o out/libpiano_goodix_bridge.so
+            for plugin in out/*.so; do
+              readelf --version-info "$plugin" > "$RUNNER_TEMP/versions"
+              grep -oE 'GLIBC_[0-9.]+' "$RUNNER_TEMP/versions" | sort -Vu
+              ! grep -Eq 'GLIBC_2\.(3[2-9]|[4-9][0-9])' "$RUNNER_TEMP/versions" || exit 1
+            done
             test -s out/piano_goodix.so
             test -s out/libpiano_goodix_bridge.so
             readelf -Ws out/piano_goodix.so | grep -w ops_configure
@@ -73,7 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: piano-openkylin-adapter
+          name: piano-openkylin-adapter-abi-only
           path: |
             out/piano_goodix.so
             out/libpiano_goodix_bridge.so
@@ -83,7 +88,7 @@ jobs:
         if: always()
         with:
           name: openkylin-log-adapter
-          path: ${{ runner.temp }}/openkylin-build.log
+          path: ${{ runner.temp }}/adapter.log
           if-no-files-found: warn
 
   helper:
@@ -92,13 +97,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Bionic helper
+      - name: Run offline protocol tests and build the ARM64 diagnostic
         shell: bash
         run: |
           set -euo pipefail
-          log="$RUNNER_TEMP/openkylin-build.log"
+          log="$RUNNER_TEMP/helper.log"
           : > "$log"
           {
+            src=integrations/openkylin/piano_goodix
+            for unit in test_session test_result; do
+              clang -std=gnu11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined \
+                -fno-sanitize-recover=all "$src/$unit.c" -o "$RUNNER_TEMP/$unit"
+              "$RUNNER_TEMP/$unit"
+            done
             ndk="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
             sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
             if [ -z "$ndk" ] && [ -d "$sdk/ndk" ]; then
@@ -110,32 +121,35 @@ jobs:
             cc="$tc/aarch64-linux-android30-clang"
             test -x "$cc"
             mkdir -p out
+            "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -c "$src/helper.c" -o "$RUNNER_TEMP/ops.o"
             "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror \
               -fPIE -pie -Wl,-z,relro,-z,now \
               -Wl,--dynamic-linker=/opt/andsim/bionic/linker64 \
               -Wl,-rpath,/opt/andsim/bionic:/opt/andsim \
-              integrations/openkylin/piano_goodix/helper.c -ldl \
-              -o out/piano-goodix-helper
-            test -s out/piano-goodix-helper
-            "$tc/llvm-readelf" -h out/piano-goodix-helper | grep -F AArch64
-            "$tc/llvm-readelf" -d out/piano-goodix-helper | grep -F '/opt/andsim'
+              "$src/piano-goodix-check.c" -ldl \
+              -o out/piano-goodix-check
+            test -s out/piano-goodix-check
+            "$tc/llvm-readelf" -h out/piano-goodix-check | grep -F AArch64
+            "$tc/llvm-readelf" -d out/piano-goodix-check | grep -F '/opt/andsim'
           } 2>&1 | tee -a "$log"
 
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: piano-goodix-helper
-          path: out/piano-goodix-helper
+          name: piano-goodix-check
+          path: out/piano-goodix-check
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: openkylin-log-helper
-          path: ${{ runner.temp }}/openkylin-build.log
+          path: ${{ runner.temp }}/helper.log
           if-no-files-found: warn
 
   package:
+    permissions:
+      contents: write
     needs: [adapter, helper]
     runs-on: ubuntu-24.04
     steps:
@@ -143,52 +157,40 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: piano-openkylin-adapter
-          path: out
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: piano-goodix-helper
+          name: piano-goodix-check
           path: out
 
       - name: Record hashes and layout
         run: |
           set -euo pipefail
-          cp integrations/openkylin/install.sh \
-             integrations/openkylin/install-bridge.sh \
-             integrations/openkylin/piano-goodix-helper.service \
-             integrations/openkylin/biometric-drivers.conf.snippet \
-             integrations/openkylin/README.md out/
-          file out/*
-          for name in piano_goodix.so libpiano_goodix_bridge.so piano-goodix-helper; do
-            test -s "out/$name"
-          done
-          sha256sum out/* > out/SHA256SUMS
-          cat out/SHA256SUMS
+          cp integrations/openkylin/README.md out/
+          cd out
+          test -s piano-goodix-check
+          printf 'commit=%s\nhardware=NOT_PERFORMED\n' "$GITHUB_SHA" > BUILD
+          sha256sum BUILD README.md piano-goodix-check > SHA256SUMS
+          sha256sum -c SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:
-          name: piano-openkylin-bridge
+          name: piano-diagnostic-only
           path: out/
           if-no-files-found: error
 
-      - name: Publish latest fingerprint bridge bundle
+      - name: Publish isolated manual diagnostic
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=fingerprint-bridge-latest
-          title='Piano OpenKylin fingerprint bridge'
-          notes="Built from ${GITHUB_SHA}. Hardware validation: NOT_PERFORMED."
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "$title" --notes "$notes"
-          else
-            gh release create "$tag" --target "$GITHUB_SHA" \
-              --title "$title" --notes "$notes" --prerelease
-          fi
-          gh release upload "$tag" out/* --clobber
+          tag="fingerprint-check-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+            --title "Goodix diagnostic only ($GITHUB_RUN_ID)" \
+            --notes "Commit $GITHUB_SHA. Hardware validation NOT_PERFORMED. No daemon, templates or login support." out/*
 
   record-log:
+    permissions:
+      contents: write
+      actions: read
     needs: [adapter, helper]
     if: always()
     runs-on: ubuntu-24.04
@@ -203,16 +205,18 @@ jobs:
         with:
           pattern: openkylin-log-*
           path: artifacts
-          merge-multiple: true
+          merge-multiple: false
 
       - name: Record compile log
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p docs/ci-status
           wrote=0
-          : > docs/ci-status/openkylin-build.log
-          for log in artifacts/*.log; do
+          printf 'source=%s run=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > docs/ci-status/openkylin-build.log
+          for log in artifacts/*/*.log; do
             [ -f "$log" ] || continue
             printf '===== %s =====\n' "$(basename "$log")" >> docs/ci-status/openkylin-build.log
             cat "$log" >> docs/ci-status/openkylin-build.log
@@ -222,6 +226,8 @@ jobs:
             echo 'build stopped before either job produced a log' \
               > docs/ci-status/openkylin-build.log
           fi
+          gh run list --workflow kernel.yml --branch main --limit 1 \
+            --json databaseId,headSha,status,conclusion,url --jq '.[0]' >> docs/ci-status/openkylin-build.log || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/ci-status/openkylin-build.log

@@ -21,7 +21,7 @@
 #define PIANO_DRIVER_NAME "piano_goodix"
 #define PIANO_FULL_NAME "Xiaomi Pad 8 Pro side Goodix"
 #define PIANO_BRIDGE_PATH "/usr/local/lib/piano-fingerprint/libpiano_goodix_bridge.so"
-#define PIANO_BRIDGE_API 1
+#define PIANO_BRIDGE_API 2
 
 struct piano_ctx {
     void *dl;
@@ -71,6 +71,9 @@ static int piano_discover(bio_dev *dev)
     struct piano_ctx *ctx = dev->dev_priv;
     int ret;
 
+    dev->dev_num = 0;
+    if (!ctx || !dev->enable)
+        return 0;
     if (!ctx->dl) {
         ctx->dl = dlopen(PIANO_BRIDGE_PATH, RTLD_NOW | RTLD_LOCAL);
         if (!ctx->dl)
@@ -91,7 +94,7 @@ static int piano_discover(bio_dev *dev)
                           PIANO_DRIVER_NAME, ret);
         return 0;
     }
-    if (ret == 0)
+    if (ret != 1)
         return 0;
     dev->dev_num = 1;
     return 1;
@@ -138,7 +141,11 @@ static void piano_close(bio_dev *dev)
 
     if (!ctx || !ctx->bridge)
         return;
-    ctx->bridge->close();
+    int rc = ctx->bridge->close();
+    if (rc) {
+        (void)bridge_error(dev, rc);
+        return;
+    }
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
     bio_set_ops_result(dev, OPS_CLOSE_SUCCESS);
     bio_set_notify_mid(dev, NOTIFY_CLOSE_SUCCESS);
@@ -176,6 +183,8 @@ static int piano_enroll(bio_dev *dev, OpsActions action, int uid, int idx,
     int ret;
 
     (void)action;
+    if (uid < 0)
+        return bridge_error(dev, -EINVAL);
     if (idx == -1)
         idx = bio_common_get_empty_index(dev, uid, 0, -1);
     if (idx < 0)
@@ -244,7 +253,7 @@ static int piano_identify(bio_dev *dev, OpsActions action, int uid,
     bio_set_dev_status(dev, DEVS_IDENTIFY_DOING);
     ret = ctx->bridge->identify(uid, start, end, &matched);
     bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    if (ret == 0 && matched >= 0) {
+    if (ret == 0 && matched >= 0 && matched >= start && matched <= end) {
         bio_set_ops_result(dev, OPS_IDENTIFY_MATCH);
         bio_set_notify_mid(dev, NOTIFY_IDENTIFY_MATCH);
         return matched;
@@ -262,23 +271,10 @@ static int piano_identify(bio_dev *dev, OpsActions action, int uid,
 static feature_info *piano_search(bio_dev *dev, OpsActions action, int uid,
                                   int start, int end)
 {
-    struct piano_ctx *ctx = dev->dev_priv;
-    feature_info *list;
-
-    (void)action;
-    if (bridge_ready(dev))
-        return NULL;
-    bio_set_dev_status(dev, DEVS_SEARCH_DOING);
-    list = ctx->bridge->list(uid, start, end);
-    bio_set_dev_status(dev, DEVS_COMM_IDLE);
-    if (list) {
-        bio_set_ops_result(dev, OPS_SEARCH_MATCH);
-        bio_set_notify_mid(dev, NOTIFY_SEARCH_MATCH);
-    } else {
-        bio_set_ops_result(dev, OPS_SEARCH_NO_MATCH);
-        bio_set_notify_mid(dev, NOTIFY_SEARCH_NO_MATCH);
-    }
-    return list;
+    /* Listing templates is never proof that a finger matched. */
+    (void)action; (void)uid; (void)start; (void)end;
+    (void)bridge_error(dev, -EOPNOTSUPP);
+    return NULL;
 }
 
 static int piano_clean(bio_dev *dev, OpsActions action, int uid,
