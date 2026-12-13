@@ -1,27 +1,165 @@
-===== kernel run 49058513686 =====
-build	Publish kernel release	﻿2026-12-13T03:56:38.1813251Z ##[group]Run set -e
-build	Publish kernel release	2026-12-13T03:56:38.1813588Z ^[[36;1mset -e^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1813777Z ^[[36;1mcd out^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1814032Z ^[[36;1mKREL=$(tr -d '[:space:]' < kernel-release)^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1814689Z ^[[36;1mTARBALL="piano-kernel-$KREL.tar.gz"^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1815120Z ^[[36;1mtar -czf "$TARBALL" Image kernel-release config modules kernel-build-manifest.json^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1815565Z ^[[36;1msha256sum "$TARBALL" > "$TARBALL.sha256"^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1815872Z ^[[36;1mTAG="kernel-$KREL-b${GITHUB_RUN_NUMBER}"^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1816342Z ^[[36;1mgh release create "$TAG" \^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1816608Z ^[[36;1m  --repo "$GITHUB_REPOSITORY" \^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1816875Z ^[[36;1m  --target "$GITHUB_SHA" \^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1817189Z ^[[36;1m  --title "piano kernel $KREL (build $GITHUB_RUN_NUMBER)" \^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1817672Z ^[[36;1m  --notes "Kernel $KREL built from ${GITHUB_SHA}. Hardware validation: NOT_PERFORMED." \^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1818101Z ^[[36;1m  "$TARBALL" "$TARBALL.sha256"^[[0m
-build	Publish kernel release	2026-12-13T03:56:38.1848723Z shell: /usr/bin/bash -e {0}
-build	Publish kernel release	2026-12-13T03:56:38.1849009Z env:
-build	Publish kernel release	2026-12-13T03:56:38.1849189Z   KVER: v7.4-rc4
-build	Publish kernel release	2026-12-13T03:56:38.1849476Z   PIANO_SRC: https://github.com/yzddmr6/linux-sm8750-piano.git
-build	Publish kernel release	2026-12-13T03:56:38.1849838Z   PIANO_REF: 1c21cb9895d69c1c5e83ceae68952fedf522644a
-build	Publish kernel release	2026-12-13T03:56:38.1850159Z   PIANO_BASE: 7475ea8b58616b33c04afb976cf0fbaad9dd63fb
-build	Publish kernel release	2026-12-13T03:56:38.1850446Z   KBUILD: -j$(nproc) LLVM=1
-build	Publish kernel release	2026-12-13T03:56:38.1850665Z   LOCALVERSION: 
-build	Publish kernel release	2026-12-13T03:56:38.1854031Z   GH_TOKEN: ***
-build	Publish kernel release	2026-12-13T03:56:38.1854226Z ##[endgroup]
-build	Publish kernel release	2026-12-13T03:56:43.9547178Z HTTP 403: Resource not accessible by integration (https://api.github.com/repos/dongyanchen-dev/piano-kylin/releases)
-build	Publish kernel release	2026-12-13T03:56:43.9593353Z ##[error]Process completed with exit code 1.
+===== kernel run 49094163695 =====
+build	Compile fingerprint objects and validate the board first	﻿2026-12-13T09:51:56.0129120Z ##[group]Run set -euo pipefail
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0129346Z ^[[36;1mset -euo pipefail^[[0m
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0129512Z ^[[36;1mcd linux^[[0m
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0129783Z ^[[36;1mmake LLVM=1 -j"$(nproc)" drivers/misc/mi_fp.o drivers/firmware/qcom/smcinvoke.o \^[[0m
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0130258Z ^[[36;1m  drivers/firmware/qcom/qcom_scm.o^[[0m
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0130524Z ^[[36;1mmake LLVM=1 -j"$(nproc)" qcom/sm8750-xiaomi-piano-desktop.dtb^[[0m
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0130964Z ^[[36;1mpython3 ../tools/check-piano-fingerprint.py arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano-desktop.dtb^[[0m
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0151007Z shell: /usr/bin/bash -e {0}
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0151187Z env:
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0151320Z   KVER: v7.4-rc4
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0151534Z   PIANO_SRC: https://github.com/yzddmr6/linux-sm8750-piano.git
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0151808Z   PIANO_REF: 1c21cb9895d69c1c5e83ceae68952fedf522644a
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0152056Z   PIANO_BASE: 7475ea8b58616b33c04afb976cf0fbaad9dd63fb
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0152273Z   KBUILD: -j$(nproc) LLVM=1
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0152462Z   LOCALVERSION: 
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.0152598Z ##[endgroup]
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:56.1387684Z   SYNC    include/config/auto.conf.cmd
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1033609Z   UPD     arch/arm64/include/generated/uapi/asm/kvm_para.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1039870Z   UPD     arch/arm64/include/generated/uapi/asm/errno.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1040445Z   UPD     include/generated/uapi/linux/version.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1050617Z   UPD     include/config/kernel.release
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1053772Z   UPD     arch/arm64/include/generated/uapi/asm/ioctl.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1072088Z   UPD     arch/arm64/include/generated/uapi/asm/ioctls.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1110533Z   HOSTCC  scripts/dtc/dtc.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1111245Z   UPD     arch/arm64/include/generated/uapi/asm/ipcbuf.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1111546Z   UPD     include/generated/utsrelease.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1123114Z   UPD     arch/arm64/include/generated/uapi/asm/msgbuf.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1141473Z   HOSTCC  scripts/dtc/flattree.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1167398Z   UPD     arch/arm64/include/generated/uapi/asm/poll.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1167908Z   UPD     include/generated/compile.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1183319Z   UPD     arch/arm64/include/generated/uapi/asm/resource.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1189554Z   HOSTCC  scripts/dtc/fstree.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1204218Z   UPD     arch/arm64/include/generated/uapi/asm/sembuf.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1249095Z   UPD     arch/arm64/include/generated/uapi/asm/shmbuf.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1275872Z   UPD     arch/arm64/include/generated/uapi/asm/siginfo.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1297295Z   UPD     arch/arm64/include/generated/uapi/asm/socket.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1329392Z   UPD     arch/arm64/include/generated/uapi/asm/sockios.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1356154Z   UPD     arch/arm64/include/generated/uapi/asm/stat.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1377161Z   UPD     arch/arm64/include/generated/uapi/asm/swab.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1420727Z   UPD     arch/arm64/include/generated/uapi/asm/termbits.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1446343Z   UPD     arch/arm64/include/generated/uapi/asm/termios.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1464599Z   UPD     arch/arm64/include/generated/uapi/asm/types.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1484734Z   SYSHDR  arch/arm64/include/generated/uapi/asm/unistd_64.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1509305Z   HOSTCC  scripts/dtc/data.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1540244Z   HOSTCC  scripts/dtc/livetree.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.1587669Z   HOSTCC  scripts/dtc/treesource.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2239026Z   UPD     arch/arm64/include/generated/asm/early_ioremap.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2260813Z   HOSTCC  scripts/dtc/srcpos.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2300173Z   UPD     arch/arm64/include/generated/asm/fprobe.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2376752Z   UPD     arch/arm64/include/generated/asm/mcs_spinlock.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2428369Z   UPD     arch/arm64/include/generated/asm/mmzone.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2458734Z   UPD     arch/arm64/include/generated/asm/qrwlock.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2483962Z   UPD     arch/arm64/include/generated/asm/qspinlock.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2508634Z   UPD     arch/arm64/include/generated/asm/parport.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2540276Z   UPD     arch/arm64/include/generated/asm/user.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2546923Z   UPD     arch/arm64/include/generated/asm/delay.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2559615Z   HOSTCC  scripts/dtc/checks.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2615883Z   UPD     arch/arm64/include/generated/asm/device.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2654061Z   UPD     arch/arm64/include/generated/asm/div64.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2683734Z   UPD     arch/arm64/include/generated/asm/dma-mapping.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2713801Z   UPD     arch/arm64/include/generated/asm/dma.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2743509Z   UPD     arch/arm64/include/generated/asm/emergency-restart.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2776030Z   UPD     arch/arm64/include/generated/asm/hw_irq.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2796410Z   UPD     arch/arm64/include/generated/asm/irq_regs.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2830794Z   UPD     arch/arm64/include/generated/asm/kdebug.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2860747Z   UPD     arch/arm64/include/generated/asm/kmap_size.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2880629Z   UPD     arch/arm64/include/generated/asm/local.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2889668Z   UPD     arch/arm64/include/generated/asm/local64.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2900559Z   UPD     arch/arm64/include/generated/asm/mmiowb.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2922757Z   UPD     arch/arm64/include/generated/asm/msi.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2942552Z   UPD     arch/arm64/include/generated/asm/percpu_types.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2949018Z   UPD     arch/arm64/include/generated/asm/serial.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2964906Z   HOSTCC  scripts/dtc/util.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.2995688Z   UPD     arch/arm64/include/generated/asm/softirq_stack.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3055752Z   UPD     arch/arm64/include/generated/asm/switch_to.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3155511Z   UPD     arch/arm64/include/generated/asm/unwind_user.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3166065Z   UPD     arch/arm64/include/generated/asm/trace_clock.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3181083Z   UPD     arch/arm64/include/generated/asm/vga.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3188384Z   UPD     arch/arm64/include/generated/asm/video.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3207628Z   SYSTBL  arch/arm64/include/generated/asm/syscall_table_32.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3208130Z   SYSTBL  arch/arm64/include/generated/asm/syscall_table_64.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3309030Z   LEX     scripts/dtc/dtc-lexer.lex.c
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3360569Z   SYSHDR  arch/arm64/include/generated/asm/unistd_32.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3361742Z   YACC    scripts/dtc/dtc-parser.tab.[ch]
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3424764Z   SYSHDR  arch/arm64/include/generated/asm/unistd_compat_32.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3540270Z   HOSTCC  scripts/dtc/libfdt/fdt.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3601695Z   HOSTCC  scripts/dtc/libfdt/fdt_ro.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.3870555Z   HOSTCC  scripts/dtc/libfdt/fdt_wip.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4030424Z   HOSTCC  scripts/dtc/libfdt/fdt_sw.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4192432Z   HOSTCC  scripts/dtc/libfdt/fdt_rw.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4224885Z   HOSTCC  scripts/dtc/libfdt/fdt_strerror.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4470900Z   HOSTCC  scripts/dtc/libfdt/fdt_empty_tree.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4590421Z   HOSTCC  scripts/dtc/libfdt/fdt_addresses.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4680467Z   HOSTCC  scripts/dtc/libfdt/fdt_overlay.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4680750Z   HOSTCC  scripts/dtc/fdtoverlay.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4860438Z   HOSTCC  scripts/dtc/dtc-lexer.lex.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.4980454Z   HOSTCC  scripts/dtc/dtc-parser.tab.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.5366000Z   HOSTLD  scripts/dtc/fdtoverlay
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.6114397Z   HOSTLD  scripts/dtc/dtc
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.6350070Z   HOSTCC  scripts/gen_init_cpio
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.6351643Z   HOSTCC  scripts/kallsyms.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.6373785Z   HOSTCC  scripts/kallsyms-sysmap.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.6390387Z   HOSTCC  scripts/elf-parse.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.6952042Z   HOSTCC  scripts/sorttable.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.7015136Z   HOSTCC  scripts/asn1_compiler
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.7318792Z   HOSTCC  scripts/tracepoint-update.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.7540510Z   HOSTLD  scripts/sorttable
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.7570468Z   HOSTLD  scripts/kallsyms
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.7817023Z   HOSTLD  scripts/tracepoint-update
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.8391085Z   GEN     arch/arm64/include/generated/asm/cpucap-defs.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.8392571Z   GEN     arch/arm64/include/generated/asm/kernel-hwcap.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.8394281Z   GEN     arch/arm64/include/generated/asm/sysreg-defs.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.8682565Z   CC      scripts/mod/empty.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.8684041Z   HOSTCC  scripts/mod/mk_elfconfig
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.8688234Z   CC      scripts/mod/devicetable-offsets.s
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.9049222Z   UPD     scripts/mod/devicetable-offsets.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.9078164Z   MKELF   scripts/mod/elfconfig.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.9087020Z   HOSTCC  scripts/mod/modpost.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.9088530Z   HOSTCC  scripts/mod/file2alias.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.9093078Z   HOSTCC  scripts/mod/sumversion.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:58.9094935Z   HOSTCC  scripts/mod/symsearch.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.1740195Z   HOSTLD  scripts/mod/modpost
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.2010664Z   CC      kernel/bounds.s
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.2011049Z   CHKSHA1 include/linux/atomic/atomic-arch-fallback.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.2014123Z   CHKSHA1 include/linux/atomic/atomic-instrumented.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.2055843Z   CHKSHA1 include/linux/atomic/atomic-long.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.2228675Z   UPD     include/generated/timeconst.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.2581298Z   UPD     include/generated/bounds.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.2599169Z   CC      arch/arm64/kernel/asm-offsets.s
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.8190001Z   UPD     include/generated/asm-offsets.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:51:59.8207912Z   CC      kernel/sched/rq-offsets.s
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.3542582Z   UPD     include/generated/rq-offsets.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.3560598Z   CALL    scripts/checksyscalls.sh 
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.3780386Z   LDS     arch/arm64/kernel/vdso/vdso.lds
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.3788124Z   CC      arch/arm64/kernel/vdso/vgettimeofday.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.3788711Z   AS      arch/arm64/kernel/vdso/note.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.3803476Z   AS      arch/arm64/kernel/vdso/sigreturn.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.3928363Z   CC      arch/arm64/kernel/vdso/vgetrandom.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.4208110Z   AS      arch/arm64/kernel/vdso/vgetrandom-chacha.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.5563568Z   LD      arch/arm64/kernel/vdso/vdso.so.dbg
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.6305115Z   VDSOSYM include/generated/vdso-offsets.h
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.6317957Z   OBJCOPY arch/arm64/kernel/vdso/vdso.so
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.7770786Z   LDS     arch/arm64/kernel/vdso32/vdso.lds
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.7772102Z   CC32    arch/arm64/kernel/vdso32/note.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.7791512Z   CC32    arch/arm64/kernel/vdso32/vgettimeofday.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.7820560Z   HOSTCC  arch/arm64/kernel/vdso32/../../../arm/vdso/vdsomunge
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.8913685Z   LD32    arch/arm64/kernel/vdso32/vdso.so.raw
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.9093955Z   MUNGE   arch/arm64/kernel/vdso32/vdso32.so.dbg
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.9322633Z   OBJCOPY arch/arm64/kernel/vdso32/vdso.so
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.9584483Z   CC [M]  drivers/misc/mi_fp.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.9614496Z   CC [M]  drivers/firmware/qcom/smcinvoke.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:00.9630638Z   CC      drivers/firmware/qcom/qcom_scm.o
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.3543837Z drivers/firmware/qcom/smcinvoke.c:1307:7: error: call to undeclared function 'of_machine_is_compatible'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.3545112Z  1307 |         if (!of_machine_is_compatible("xiaomi,piano") || !qcom_scm_get_tzmem_pool())
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.3545498Z       |              ^
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.3563013Z 1 error generated.
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.3607766Z make[5]: *** [scripts/Makefile.build:290: drivers/firmware/qcom/smcinvoke.o] Error 1
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.3608388Z make[5]: *** Waiting for unfinished jobs....
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.5137070Z make[4]: *** [scripts/Makefile.build:572: drivers/firmware/qcom] Error 2
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.5137896Z make[3]: *** [scripts/Makefile.build:572: drivers/firmware] Error 2
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.5139962Z make[2]: *** [scripts/Makefile.build:572: drivers] Error 2
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.5142731Z make[1]: *** [/home/runner/work/piano-kylin/piano-kylin/linux/Makefile:2244: .] Error 2
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.5145101Z make: *** [Makefile:248: __sub-make] Error 2
+build	Compile fingerprint objects and validate the board first	2026-12-13T09:52:01.5167006Z ##[error]Process completed with exit code 2.
