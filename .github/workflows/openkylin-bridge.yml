@@ -15,12 +15,11 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  adapter:
+    # Build the glibc plugin and bridge natively for the ARM64 target.
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Install build dependencies
         run: |
@@ -60,54 +59,140 @@ jobs:
             clang -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -shared \
               $inc $pkgs integrations/openkylin/piano_goodix/bridge.c \
               -o out/libpiano_goodix_bridge.so
+            test -s out/piano_goodix.so
+            test -s out/libpiano_goodix_bridge.so
             readelf -Ws out/piano_goodix.so | grep -w ops_configure
             readelf -Ws out/libpiano_goodix_bridge.so | grep -w piano_goodix_bridge
           } 2>&1 | tee -a "$log"
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: piano-openkylin-adapter
+          path: |
+            out/piano_goodix.so
+            out/libpiano_goodix_bridge.so
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: openkylin-log-adapter
+          path: ${{ runner.temp }}/openkylin-build.log
+          if-no-files-found: warn
+
+  helper:
+    # Android NDK host tools are x86_64; the output is still ARM64 Bionic.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Build Bionic helper
         shell: bash
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/openkylin-build.log"
+          : > "$log"
           {
             ndk="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+            sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+            if [ -z "$ndk" ] && [ -d "$sdk/ndk" ]; then
+              ndk=$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+            fi
             test -n "$ndk"
+            echo "NDK=$ndk"
             tc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-            "$tc/aarch64-linux-android30-clang" -std=gnu11 -O2 -Wall -Wextra -Werror \
+            cc="$tc/aarch64-linux-android30-clang"
+            test -x "$cc"
+            mkdir -p out
+            "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror \
               -fPIE -pie -Wl,-z,relro,-z,now \
               -Wl,--dynamic-linker=/opt/andsim/bionic/linker64 \
               -Wl,-rpath,/opt/andsim/bionic:/opt/andsim \
               integrations/openkylin/piano_goodix/helper.c -ldl \
               -o out/piano-goodix-helper
+            test -s out/piano-goodix-helper
             "$tc/llvm-readelf" -h out/piano-goodix-helper | grep -F AArch64
             "$tc/llvm-readelf" -d out/piano-goodix-helper | grep -F '/opt/andsim'
           } 2>&1 | tee -a "$log"
 
-      - name: Record hashes and layout
+      - uses: actions/upload-artifact@v4
         if: success()
+        with:
+          name: piano-goodix-helper
+          path: out/piano-goodix-helper
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: openkylin-log-helper
+          path: ${{ runner.temp }}/openkylin-build.log
+          if-no-files-found: warn
+
+  package:
+    needs: [adapter, helper]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: piano-openkylin-adapter
+          path: out
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: piano-goodix-helper
+          path: out
+
+      - name: Record hashes and layout
         run: |
+          set -euo pipefail
           file out/*
+          for name in piano_goodix.so libpiano_goodix_bridge.so piano-goodix-helper; do
+            test -s "out/$name"
+          done
           sha256sum out/* > out/SHA256SUMS
           cat out/SHA256SUMS
 
       - uses: actions/upload-artifact@v4
-        if: success()
         with:
           name: piano-openkylin-bridge
           path: out/
           if-no-files-found: error
 
+  record-log:
+    needs: [adapter, helper]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: openkylin-log-*
+          path: artifacts
+          merge-multiple: true
+
       - name: Record compile log
-        if: always()
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p docs/ci-status
-          log="$RUNNER_TEMP/openkylin-build.log"
-          if [ -f "$log" ]; then
-            cp "$log" docs/ci-status/openkylin-build.log
-          else
-            echo "build stopped before the first logged step" > docs/ci-status/openkylin-build.log
+          wrote=0
+          : > docs/ci-status/openkylin-build.log
+          for log in artifacts/*.log; do
+            [ -f "$log" ] || continue
+            printf '===== %s =====\n' "$(basename "$log")" >> docs/ci-status/openkylin-build.log
+            cat "$log" >> docs/ci-status/openkylin-build.log
+            wrote=1
+          done
+          if [ "$wrote" = 0 ]; then
+            echo 'build stopped before either job produced a log' \
+              > docs/ci-status/openkylin-build.log
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -116,4 +201,11 @@ jobs:
             exit 0
           fi
           git commit -m "ci: record OpenKylin bridge compile log"
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            git pull --rebase --autostash origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 2))
+          done
+          exit 1
