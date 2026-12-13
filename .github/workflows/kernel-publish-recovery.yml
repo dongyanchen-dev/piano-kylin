@@ -1,0 +1,114 @@
+name: kernel-publish-recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/kernel-publish-recovery.yml
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: kernel workflow run containing the Image artifact
+        required: true
+        default: '49058513686'
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: kernel-publish-recovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download existing kernel artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifact
+          gh run download "$RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name kernel-v7.4-rc4-piano \
+            --dir artifact
+          find artifact -maxdepth 3 -type f | sort | sed -n '1,120p'
+          test -s artifact/Image
+          test -s artifact/kernel-release
+          test -s artifact/config
+          test -s artifact/kernel-build-manifest.json
+          test -d artifact/modules
+
+      - name: Publish recovered kernel release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
+        run: |
+          set -euo pipefail
+          KREL=$(tr -d '[:space:]' < artifact/kernel-release)
+          test "$KREL" = '7.4.0-rc4-piano9'
+          TAG="kernel-$KREL-b$RUN_ID"
+          TARBALL="piano-kernel-$KREL.tar.gz"
+          tar -czf "$TARBALL" -C artifact \
+            Image kernel-release config modules kernel-build-manifest.json
+          sha256sum "$TARBALL" > "$TARBALL.sha256"
+          notes="Kernel $KREL recovered from successful build run $RUN_ID. Hardware validation: NOT_PERFORMED."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "piano kernel $KREL (build $RUN_ID)" --notes "$notes"
+          else
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "${GITHUB_SHA}" \
+              --title "piano kernel $KREL (build $RUN_ID)" \
+              --notes "$notes" \
+              --prerelease
+          fi
+          gh release upload "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            "$TARBALL" "$TARBALL.sha256" --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,assets
+
+      - name: Record publish status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
+        run: |
+          set -euo pipefail
+          mkdir -p docs/ci-status
+          KREL=$(tr -d '[:space:]' < artifact/kernel-release 2>/dev/null || true)
+          TAG="kernel-${KREL:-7.4.0-rc4-piano9}-b$RUN_ID"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            status=published
+            assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '[.assets[].name] | join(",")')
+          else
+            status=failed
+            assets=""
+          fi
+          printf '{"workflow":"kernel-publish-recovery","status":"%s","run_id":"%s","tag":"%s","assets":"%s"}\n' \
+            "$status" "$RUN_ID" "$TAG" "$assets" > docs/ci-status/kernel-publish.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/ci-status/kernel-publish.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "ci: record kernel publish recovery"
+          for attempt in 1 2 3; do
+            git pull --rebase --autostash origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 2))
+          done
+          exit 1
