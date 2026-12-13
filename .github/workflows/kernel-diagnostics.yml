@@ -1,0 +1,72 @@
+name: kernel-diagnostics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/kernel-diagnostics.yml
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: kernel workflow run to inspect
+        required: true
+        default: '49058513686'
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: kernel-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Capture failed kernel log
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
+        run: |
+          set -euo pipefail
+          mkdir -p docs/ci-status
+          out=docs/ci-status/kernel-build.log
+          {
+            printf '===== kernel run %s =====\n' "$RUN_ID"
+            gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed 2>&1 || true
+          } | sed -E \
+            -e 's/(gh[pousr]_[A-Za-z0-9_]+)/[REDACTED]/g' \
+            -e 's/(github_pat_[A-Za-z0-9_]+)/[REDACTED]/g' \
+            | tail -n 1200 > "$out"
+          if [ "$(wc -l < "$out")" -le 2 ]; then
+            {
+              printf '===== kernel run %s (all logs) =====\n' "$RUN_ID"
+              gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log 2>&1 || true
+            } | sed -E \
+              -e 's/(gh[pousr]_[A-Za-z0-9_]+)/[REDACTED]/g' \
+              -e 's/(github_pat_[A-Za-z0-9_]+)/[REDACTED]/g' \
+              | tail -n 1200 > "$out"
+          fi
+          test -s "$out"
+          cat "$out"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$out"
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "ci: record failed kernel log"
+          for attempt in 1 2 3; do
+            git pull --rebase --autostash origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 2))
+          done
+          exit 1
