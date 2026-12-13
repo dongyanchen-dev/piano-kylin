@@ -27,7 +27,7 @@
 #include <linux/list.h>
 #include <linux/sched.h>
 #include <linux/kref.h>
-#include <linux/of_platform.h>
+#include <linux/of.h>
 #include <linux/dma-mapping.h>
 #include <linux/firmware/qcom/qcom_scm.h>
 #include <linux/firmware/qcom/qcom_tzmem.h>
