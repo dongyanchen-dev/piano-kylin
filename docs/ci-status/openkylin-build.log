@@ -1,4 +1,179 @@
-===== openkylin-build.log =====
+source=8fa00ead08d177b1a752204d3bf7762c47e9147b run=49095236026
+===== helper.log =====
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=0 errno_hint=0
+stage=hal begin
+stage=hal rc=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=17 errno_hint=0
+stage=load-buffer begin
+stage=load-buffer result=0 errno_hint=0
+stage=lookup-after-load begin
+stage=lookup-after-load result=0 errno_hint=0
+stage=hal begin
+stage=hal rc=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=23 errno_hint=0
+stage=load-buffer begin
+stage=load-buffer result=0 errno_hint=0
+stage=lookup-after-load begin
+stage=lookup-after-load result=0 errno_hint=0
+stage=hal begin
+stage=hal rc=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=17 errno_hint=0
+stage=load-buffer begin
+stage=load-buffer result=16 errno_hint=0
+stage=lookup-after-load begin
+stage=lookup-after-load result=0 errno_hint=0
+stage=hal begin
+stage=hal rc=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=17 errno_hint=0
+stage=load-buffer begin
+stage=load-buffer result=0 errno_hint=0
+stage=lookup-after-load begin
+stage=lookup-after-load result=23 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=17 errno_hint=0
+stage=load-buffer begin
+stage=load-buffer result=12 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=17 errno_hint=0
+stage=firmware rc=-2
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=21 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=-22 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=-16 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=vendor-client begin
+stage=vendor-client result=0 errno_hint=0
+stage=open-loader begin
+stage=open-loader result=0 errno_hint=0
+stage=lookup begin
+stage=lookup result=23 errno_hint=0
+stage=load-buffer begin
+stage=load-buffer result=0 errno_hint=0
+stage=lookup-after-load begin
+stage=lookup-after-load result=0 errno_hint=0
+stage=hal begin
+stage=hal rc=-22
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+stage=release begin
+stage=release result=0 errno_hint=0
+13 offline loader cases passed; hardware not exercised
+offline protocol and biometric outcome checks passed
 NDK=/usr/local/lib/android/sdk/ndk/30.0.16248370
   Machine:                           AArch64
   0x000000000000001d (RUNPATH)         Library runpath: [/opt/andsim/bionic:/opt/andsim]
+{"conclusion":"failure","databaseId":49094163695,"headSha":"57af16853782cb0b1549a02a06b24fe62bdfd04b","status":"completed","url":"https://github.com/dongyanchen-dev/piano-kylin/actions/runs/49094163695"}
