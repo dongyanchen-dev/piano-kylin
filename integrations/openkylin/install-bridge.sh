@@ -21,7 +21,10 @@ done
 install -d -m 0700 "$prefix"
 install -m 0755 "$artifacts/piano-goodix-helper" "$prefix/piano-goodix-helper"
 install -m 0755 "$artifacts/libpiano_goodix_bridge.so" "$prefix/libpiano_goodix_bridge.so"
-install -m 0644 "$root/piano-goodix-helper.service" "$unit"
-systemctl daemon-reload
-systemctl enable piano-goodix-helper.service
+install -Dm 0644 "$root/piano-goodix-helper.service" "$unit"
+systemctl daemon-reload 2>/dev/null || true
+if ! systemctl enable piano-goodix-helper.service 2>/dev/null; then
+    install -d -m 0755 /etc/systemd/system/multi-user.target.wants
+    ln -sf "$unit" /etc/systemd/system/multi-user.target.wants/piano-goodix-helper.service
+fi
 echo "已安装桥接服务。未自动启动，也未改动已有指纹或认证数据。"
