@@ -3,14 +3,13 @@ name: kernel-publish-recovery
 on:
   push:
     branches: [main]
-    paths:
-      - .github/workflows/kernel-publish-recovery.yml
+    paths: ['.github/workflows/kernel-publish-recovery.yml']
   workflow_dispatch:
     inputs:
       run_id:
-        description: kernel workflow run containing the Image artifact
+        description: 'Full rc4 fingerprint kernel build run on main'
         required: true
-        default: '49058513686'
+        default: '49095377532'
 
 permissions:
   actions: read
@@ -18,97 +17,141 @@ permissions:
 
 concurrency:
   group: kernel-publish-recovery-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RUN_ID: ${{ inputs.run_id || '49095377532' }}
+      KREL: 7.4.0-rc4-piano9
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 0
 
-      - name: Download existing kernel artifact
+      - name: Check build origin and fetch the retained archive only
+        id: fetch
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
         run: |
           set -euo pipefail
-          mkdir -p artifact
-          gh run download "$RUN_ID" \
-            --repo "$GITHUB_REPOSITORY" \
-            --name kernel-v7.4-rc4-piano \
-            --dir artifact
-          find artifact -maxdepth 3 -type f | sort | sed -n '1,120p'
-          test -s artifact/Image
-          test -s artifact/kernel-release
-          test -s artifact/config
-          test -s artifact/kernel-build-manifest.json
-          test -d artifact/modules
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/build.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .head_repository.full_name == $repo and .head_branch == "main" and
+            .path == ".github/workflows/kernel.yml" and .status == "completed" and
+            (.event == "push" or .event == "workflow_dispatch")
+          ' "$RUNNER_TEMP/build.json"
+          commit=$(jq -er .head_sha "$RUNNER_TEMP/build.json")
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          gh run download "$RUN_ID" --name kernel-v7.4-rc4-piano --dir "$RUNNER_TEMP/input"
 
-      - name: Publish recovered kernel release
+      - name: Verify the original archive and manifest
+        id: verify
         env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
+          SOURCE_COMMIT: ${{ steps.fetch.outputs.commit }}
         run: |
           set -euo pipefail
-          KREL=$(tr -d '[:space:]' < artifact/kernel-release)
-          test "$KREL" = '7.4.0-rc4-piano9'
-          TAG="kernel-$KREL-b$RUN_ID"
-          TARBALL="piano-kernel-$KREL.tar.gz"
-          tar -czf "$TARBALL" -C artifact \
-            Image kernel-release config modules kernel-build-manifest.json
-          sha256sum "$TARBALL" > "$TARBALL.sha256"
-          notes="Kernel $KREL recovered from successful build run $RUN_ID. Hardware validation: NOT_PERFORMED."
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "piano kernel $KREL (build $RUN_ID)" --notes "$notes"
-          else
-            gh release create "$TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "${GITHUB_SHA}" \
-              --title "piano kernel $KREL (build $RUN_ID)" \
-              --notes "$notes" \
-              --prerelease
+          cd "$RUNNER_TEMP/input"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, tarfile
+
+          release = os.environ['KREL']
+          archive = pathlib.Path(f'piano-fingerprint-kernel-{release}.tar.gz')
+          def check(ok, why):
+              if not ok:
+                  raise SystemExit(why)
+          def digest(stream):
+              return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with archive.open('rb') as f:
+              sha = digest(f)
+          check(pathlib.Path(str(archive)+'.sha256').read_text().strip() ==
+                sha+'  '+archive.name, 'archive digest mismatch')
+          hashes, data, seen = {}, {}, set()
+          with tarfile.open(archive, 'r|gz') as tar:
+              for entry in tar:
+                  key = entry.name
+                  path = pathlib.PurePosixPath(key)
+                  check(not path.is_absolute() and '..' not in path.parts and
+                        key == str(path) and key not in seen, 'bad member name')
+                  seen.add(key)
+                  if entry.isdir():
+                      continue
+                  check(entry.isfile(), 'unexpected link or special entry')
+                  with tar.extractfile(entry) as stream:
+                      if key in ('kernel-build-manifest.json','kernel-release'):
+                          check(entry.size < 1048576, 'oversized metadata')
+                          data[key] = stream.read()
+                      else:
+                          hashes[key] = digest(stream)
+          m = json.loads(data['kernel-build-manifest.json'])
+          check(m['pipeline_commit'] == os.environ['SOURCE_COMMIT'], 'source mismatch')
+          check(m['kernel_release'] == release == data['kernel-release'].decode().strip()
+                and m['upstream_tag'] == 'v7.4-rc4', 'unexpected release')
+          check(m['hardware_validation'] == 'NOT_PERFORMED', 'unexpected hardware status')
+          for key in ('Image', 'config', 'sm8750-piano.dtb'):
+              check(hashes[key] == m['sha256'][key], key)
+          check(hashes['kernel.notes'] == m['kernel_notes_sha256'], 'notes mismatch')
+          modules = m['fingerprint_modules']
+          for name in ('mi_fp','smcinvoke','qcomtee'):
+              paths = [k for k in hashes if k.startswith('modules/lib/modules/'+release+'/')
+                       and re.fullmatch(name+r'\.ko(?:\.(?:xz|zst|gz))?', k.rsplit('/',1)[-1])]
+              check(len(paths)==1 and hashes[paths[0]]==modules[paths[0]], 'module mismatch '+name)
+          check(hashes['Module.symvers']==modules['Module.symvers'], 'symbols mismatch')
+          pathlib.Path('kernel-build-manifest.json').write_bytes(data['kernel-build-manifest.json'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              print('sha='+sha, file=out)
+          PY
+
+      - name: Publish verified candidate under a separate recovery tag
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ steps.fetch.outputs.commit }}
+          SHA256: ${{ steps.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/input"
+          tag="fingerprint-$KREL-b$RUN_ID-recovery"
+          package="piano-fingerprint-kernel-$KREL.tar.gz"
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "Piano Goodix kernel candidate $KREL (build $RUN_ID)" \
+              --notes "Original kernel source $SOURCE_COMMIT. Recovery workflow $GITHUB_SHA. Hardware NOT_PERFORMED. Not a vendor_boot image. SHA256 $SHA256." \
+              "$package" "$package.sha256" kernel-build-manifest.json
           fi
-          gh release upload "$TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            "$TARBALL" "$TARBALL.sha256" --clobber
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,assets
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets,isPrerelease,isDraft > "$RUNNER_TEMP/remote.json"
+          jq -e --arg n "$package" --arg d "sha256:$SHA256" '
+            .isPrerelease and (.isDraft|not) and
+            any(.assets[]; .name==$n and .digest==$d) and
+            any(.assets[]; .name==($n+".sha256")) and
+            any(.assets[]; .name=="kernel-build-manifest.json")
+          ' "$RUNNER_TEMP/remote.json"
 
-      - name: Record publish status
+      - name: Record verified recovery separately from the pinned image
         if: always()
         env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
+          FETCH: ${{ steps.fetch.outcome }}
+          VERIFY: ${{ steps.verify.outcome }}
+          PUBLISH: ${{ steps.publish.outcome }}
+          SOURCE: ${{ steps.fetch.outputs.commit }}
+          DIGEST: ${{ steps.verify.outputs.sha }}
         run: |
           set -euo pipefail
-          mkdir -p docs/ci-status
-          KREL=$(tr -d '[:space:]' < artifact/kernel-release 2>/dev/null || true)
-          TAG="kernel-${KREL:-7.4.0-rc4-piano9}-b$RUN_ID"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            status=published
-            assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --json assets --jq '[.assets[].name] | join(",")')
-          else
-            status=failed
-            assets=""
-          fi
-          printf '{"workflow":"kernel-publish-recovery","status":"%s","run_id":"%s","tag":"%s","assets":"%s"}\n' \
-            "$status" "$RUN_ID" "$TAG" "$assets" > docs/ci-status/kernel-publish.json
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          path=docs/ci-status/kernel-fingerprint-recovery.json
+          jq -n '{build:env.RUN_ID, source:env.SOURCE, recovery:env.GITHUB_RUN_ID,
+                  fetch:env.FETCH, verify:env.VERIFY, publish:env.PUBLISH,
+                  sha256:env.DIGEST, hardware:"NOT_PERFORMED"}' > "$path"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/ci-status/kernel-publish.json
-          if git diff --cached --quiet; then
-            exit 0
-          fi
-          git commit -m "ci: record kernel publish recovery"
-          for attempt in 1 2 3; do
-            git pull --rebase --autostash origin main
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            sleep $((attempt * 2))
-          done
-          exit 1
+          git add "$path"
+          git diff --cached --quiet && exit 0
+          git commit -m "ci: record rc4 fingerprint archive verification"
+          git pull --rebase origin main
+          git push origin HEAD:main
