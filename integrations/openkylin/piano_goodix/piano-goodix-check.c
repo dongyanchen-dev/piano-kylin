@@ -98,7 +98,10 @@ static int check_session(const struct module *module)
     return 0;
 }
 
-#define VENDOR_CLIENT "/opt/andsim/libminkdescriptor.so"
+#define BIONIC_DIR "/opt/andsim/bionic"
+#define VENDOR_CLIENT BIONIC_DIR "/libminkdescriptor.so"
+#define LEGACY_CLIENT "/opt/andsim/libminkdescriptor.so"
+static const char *client_library;
 #define STOCK_ELF "/usr/local/lib/piano-fingerprint/gfpia.elf"
 #define EXPECTED_SIZE 11681880u
 
@@ -166,14 +169,24 @@ static int preflight(void)
             piano = 1;
     if (!piano || uname(&u) || strcmp(u.release, "7.4.0-rc4-piano9"))
         return -ENODEV;
-    if (geteuid() || getenv("LD_PRELOAD") || getenv("LD_LIBRARY_PATH")) {
+    const char *path = getenv("LD_LIBRARY_PATH");
+    if (geteuid() || getenv("LD_PRELOAD") ||
+        (path && strcmp(path, BIONIC_DIR) &&
+         strcmp(path, BIONIC_DIR ":/opt/andsim"))) {
         fputs("stage=runtime-environment unsafe\n", stderr);
         return -EACCES;
     }
     if (!require_trusted("runtime", "/opt/andsim", S_IFDIR) ||
-        !require_trusted("bionic", "/opt/andsim/bionic", S_IFDIR) ||
-        !require_trusted("hal-library", HAL_PATH, S_IFREG) ||
-        !require_trusted("vendor-client-library", VENDOR_CLIENT, S_IFREG))
+        !require_trusted("bionic", BIONIC_DIR, S_IFDIR) ||
+        !require_trusted("hal-library", HAL_PATH, S_IFREG))
+        return -EACCES;
+    /* The original setup stages vendor libraries under bionic/. Only
+     * consider the older layout if the primary path does not exist. */
+    struct stat st;
+    client_library = VENDOR_CLIENT;
+    if (lstat(VENDOR_CLIENT, &st) && errno == ENOENT)
+        client_library = LEGACY_CLIENT;
+    if (!require_trusted("vendor-client-library", client_library, S_IFREG))
         return -EACCES;
     if (!require_trusted("sensor-node", DEVICE_PATH, S_IFCHR) ||
         !require_trusted("transport-node", "/dev/smcinvoke", S_IFCHR))
@@ -213,7 +226,7 @@ int main(int argc, char **argv)
         return 2;
     alarm(45);
     fprintf(stderr, "stage=vendor-libraries begin\n");
-    void *mink = dlopen(VENDOR_CLIENT, RTLD_NOW | RTLD_LOCAL);
+    void *mink = dlopen(client_library, RTLD_NOW | RTLD_LOCAL);
     if (!mink) {
         fputs("stage=dlopen-client failed\n", stderr);
         return 3;

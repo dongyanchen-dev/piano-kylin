@@ -19,7 +19,7 @@
 
 只有设备主人另外同意真机测试后，才可在 B 槽麒麟进行。先核对候选包摘要、内核 notes、模块和当前设备树。相同的 7.4.0-rc4-piano9 字符串不足以确认兼容。保留原启动保护。内建指纹节点和旧动态 overlay 不能叠加使用。不要把 desktop DTB 当成 vendor_boot 刷入。
 
-* `piano-goodix-check --preflight` 只检查运行条件和 DMA 堆节点，不调用 TEE。需要受信的 /opt/andsim 运行环境、原厂 libminkdescriptor.so 与 fingerprint.goodix.so。工具不处理用户提供的任意库路径，运行环境不能预加载旧 shim。缺少 qcom,qseecom 堆可能影响后续 HAL 分配，不能用普通堆冒充。
+* `piano-goodix-check --preflight` 只检查运行条件和 DMA 堆节点，不调用 TEE。需要受信的 /opt/andsim 运行环境、原厂 libminkdescriptor.so 与 fingerprint.goodix.so。工具不处理用户提供的任意库路径，运行环境不能预加载旧 shim。先从 /opt/andsim/bionic 核对 libminkdescriptor.so，只有该路径不存在时才检查 /opt/andsim。仅允许这两个目录按上述顺序提供动态库。路径和权限检查不能替代原厂文件完整性核验。缺少 qcom,qseecom 堆可能影响后续 HAL 分配，不能用普通堆冒充。
 * `--check-once` 最多执行一次厂商客户端初始化，打开 UID 122，先查 gfpia。仅查询返回 17 或 23 时，才从受保护的 /usr/local/lib/piano-fingerprint/gfpia.elf 读取本板原厂 11681880 字节镜像供安全环境验证。镜像必须事先经授权在设备端准备，程序不挂载分区。加载返回 16 时仅复查。签名、权限、传输、忙或无效对象错误均停止。
 * 在控制对象存活时执行厂商 HAL 公共 open/close，之后逆序释放。没有手指操作，不选择用户组，不读写模板。记录最后一个阶段和数字结果即可，不上传设备日志。进程异常或超时后停止，不循环尝试。
 * 若停在 vendor-client，按驱动的 validate、alloc-in、alloc-out、marshal-in、scm、service、marshal-out 区分失败位置。若没有驱动调用记录，应先查运行库或凭据回调。若复查成功而 HAL 打开失败，核对厂商监听器、DMA 堆及共享内存，勿继续反复加载固件。
