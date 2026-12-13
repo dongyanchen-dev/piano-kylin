@@ -1,0 +1,6 @@
+curl: (28) Connection timed out after 120002 milliseconds
+headers.deb: OK
+    20: 00000000000009e8   380 FUNC    GLOBAL DEFAULT   11 ops_configure
+    81: 00000000000009e8   380 FUNC    GLOBAL DEFAULT   11 ops_configure
+    25: 000000000001fda8    88 OBJECT  GLOBAL DEFAULT   18 piano_goodix_bridge
+    81: 000000000001fda8    88 OBJECT  GLOBAL DEFAULT   18 piano_goodix_bridge
