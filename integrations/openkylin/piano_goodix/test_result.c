@@ -7,8 +7,10 @@
 int main(void)
 {
     assert(!piano_provider_ready(NULL));
-    assert(piano_enroll_account(NULL, 1000, 2, 1) == -ENODEV);
-    assert(piano_verify_account(NULL, 1000, 2, 1) == -ENODEV);
+    struct piano_session session = PIANO_SESSION(NULL);
+    assert(enroll_session(&session, 1000, 2, 1) == -ENODEV);
+    assert(verify_session(&session, 1000, 2, 1) == -ENODEV);
+    pthread_mutex_destroy(&session.lock);
     assert(piano_cancel_account(NULL, 1) == -ENODEV);
     int v = 99;
     const char *bad[] = {"", "OK", "V ", "V +0", "V  0", "V -0", "V 0 ", "V 00",

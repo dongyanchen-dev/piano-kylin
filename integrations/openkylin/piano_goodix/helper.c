@@ -17,6 +17,9 @@
 #include <unistd.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
+
+#define MAX_SLOT 4095
 
 struct vendor_ops {
     int (*probe)(void); /* 1 only when the complete HAL is ready */
@@ -50,57 +53,6 @@ bool piano_provider_ready(const struct vendor_ops *ops)
            ops->store_new && ops->lookup && ops->authenticate && ops->cancel;
 }
 
-int piano_enroll_account(const struct vendor_ops *ops, int uid, int index, uint64_t operation)
-{
-    if (uid < 0 || index < 0 || !operation)
-        return -EINVAL;
-    if (!piano_provider_ready(ops))
-        return -ENODEV;
-    struct enrollment record = {0};
-    int rc = status(ops->lookup(uid, index, &record));
-    if (rc != -ENOENT)
-        return rc ? rc : -EEXIST;
-    uint64_t challenge = 0;
-    rc = status(ops->begin(uid, index, &challenge));
-    if (rc)
-        return rc;
-    record = (struct enrollment){0};
-    rc = challenge ? status(ops->authorized_enroll(uid, index, challenge, operation, &record)) : -EPROTO;
-    int done = status(ops->finish());
-    if (rc || done)
-        return rc ? rc : done;
-    if (!record.fid || record.uid != (uint32_t)uid || record.index != (uint32_t)index)
-        return -EPROTO;
-    /* Never delete a group on partial failure. */
-    return status(ops->store_new(&record));
-}
-
-int piano_verify_account(const struct vendor_ops *ops, int uid, int index, uint64_t operation)
-{
-    if (uid < 0 || index < 0 || !operation)
-        return -EINVAL;
-    if (!piano_provider_ready(ops))
-        return -ENODEV;
-    struct enrollment record = {0};
-    int rc = status(ops->lookup(uid, index, &record));
-    if (rc)
-        return rc;
-    if (!record.fid || record.uid != (uint32_t)uid || record.index != (uint32_t)index)
-        return -EPROTO;
-    struct observation observed = {.status = -EIO};
-    rc = status(ops->authenticate(record.gid, operation, &observed));
-    if (rc)
-        return rc;
-    return verification_result(&record, uid, index, operation, &observed);
-}
-
-int piano_cancel_account(const struct vendor_ops *ops, uint64_t active)
-{
-    if (!active || !piano_provider_ready(ops))
-        return -ENODEV;
-    return status(ops->cancel(active));
-}
-
 /* One session per sensor, shared by accepted connections. The provider
  * owns the challenge, authenticated result and durable account binding.
  * An outstanding operation is cancellable from another connection. */
@@ -111,6 +63,170 @@ struct piano_session {
     bool open, busy, cancelled;
 };
 #define PIANO_SESSION(provider) { .lock = PTHREAD_MUTEX_INITIALIZER, .ops = (provider) }
+
+static bool was_cancelled(struct piano_session *session, uint64_t operation)
+{
+    pthread_mutex_lock(&session->lock);
+    bool cancelled = session->active != operation || session->cancelled;
+    pthread_mutex_unlock(&session->lock);
+    return cancelled;
+}
+
+static int enroll_session(struct piano_session *session, int uid, int index,
+                          uint64_t operation)
+{
+    const struct vendor_ops *ops = session->ops;
+    if (uid < 0 || index < 0 || !operation)
+        return -EINVAL;
+    if (!piano_provider_ready(ops))
+        return -ENODEV;
+    struct enrollment record = {0};
+    int rc = status(ops->lookup(uid, index, &record));
+    if (rc != -ENOENT)
+        return rc ? rc : -EEXIST;
+    if (was_cancelled(session, operation))
+        return -ECANCELED;
+    uint64_t challenge = 0;
+    rc = status(ops->begin(uid, index, &challenge));
+    if (rc)
+        return rc;
+    record = (struct enrollment){0};
+    if (was_cancelled(session, operation))
+        rc = -ECANCELED;
+    else
+        rc = challenge ? status(ops->authorized_enroll(uid, index, challenge, operation, &record))
+                       : -EPROTO;
+    int done = status(ops->finish());
+    if (rc || done)
+        return rc ? rc : done;
+    if (!record.fid || record.uid != (uint32_t)uid || record.index != (uint32_t)index)
+        return -EPROTO;
+    /* Publish only at the commit point under the session lock. STOP either
+     * wins before this point, or sees no pending operation. The trusted
+     * provider is responsible for reconciling any interrupted HAL change. */
+    pthread_mutex_lock(&session->lock);
+    if (session->active != operation || session->cancelled) {
+        rc = -ECANCELED;
+    } else {
+        session->active = 0;
+        rc = status(ops->store_new(&record));
+    }
+    pthread_mutex_unlock(&session->lock);
+    return rc;
+}
+
+static int verify_session(struct piano_session *session, int uid, int index,
+                          uint64_t operation)
+{
+    const struct vendor_ops *ops = session->ops;
+    if (uid < 0 || index < 0 || !operation)
+        return -EINVAL;
+    if (!piano_provider_ready(ops))
+        return -ENODEV;
+    struct enrollment record = {0};
+    int rc = status(ops->lookup(uid, index, &record));
+    if (rc)
+        return rc;
+    if (!record.fid || record.uid != (uint32_t)uid || record.index != (uint32_t)index)
+        return -EPROTO;
+    if (was_cancelled(session, operation))
+        return -ECANCELED;
+    struct observation observed = {.status = -EIO};
+    rc = status(ops->authenticate(record.gid, operation, &observed));
+    if (rc)
+        return rc;
+    return verification_result(&record, uid, index, operation, &observed);
+}
+
+/* A range is a filter on one authenticated result, never a request to
+ * collect a separate sample for every record. No cross-account scans. */
+static int identify_session(struct piano_session *session, uint32_t uid,
+                            uint32_t start, int end, uint64_t op, int *matched)
+{
+    const struct vendor_ops *ops = session->ops;
+    const uint32_t last = end < 0 || end > MAX_SLOT ? MAX_SLOT : (uint32_t)end;
+    if (start > last || !op)
+        return -EINVAL;
+    struct enrollment *records = calloc(last - start + 1, sizeof(*records));
+    if (!records)
+        return -ENOMEM;
+    size_t count = 0;
+    int rc = 0;
+    *matched = -1;
+    for (uint32_t cursor = start; cursor <= last;) {
+        if (was_cancelled(session, op)) {
+            rc = -ECANCELED;
+            goto out;
+        }
+        struct enrollment item = {0};
+        rc = status(ops->next(uid, cursor, &item));
+        if (rc == -ENOENT) {
+            rc = 0;
+            break;
+        }
+        if (rc)
+            goto out;
+        if (!item.fid || item.uid != uid || item.index < cursor || item.index > MAX_SLOT) {
+            rc = -EPROTO;
+            goto out;
+        }
+        if (item.index > last)
+            break;
+        if (count && item.gid != records[0].gid) {
+            rc = -EACCES;
+            goto out;
+        }
+        records[count++] = item;
+        cursor = item.index + 1;
+    }
+    if (!count)
+        goto out;
+    if (was_cancelled(session, op)) {
+        rc = -ECANCELED;
+        goto out;
+    }
+    struct observation seen = {.status = -EIO};
+    rc = status(ops->authenticate(records[0].gid, op, &seen));
+    if (rc)
+        goto out;
+    const struct enrollment *hit = NULL;
+    for (size_t i = 0; i < count; ++i) {
+        int result = verification_result(&records[i], uid, records[i].index, op, &seen);
+        if (result < 0) {
+            rc = result;
+            goto out;
+        }
+        if (!result) {
+            if (hit) {
+                rc = -EPROTO; /* ambiguous binding */
+                goto out;
+            }
+            hit = &records[i];
+        }
+    }
+    if (hit) {
+        struct enrollment current = {0};
+        rc = status(ops->lookup(uid, hit->index, &current));
+        if (rc)
+            goto out;
+        if (current.uid != uid || current.index != hit->index ||
+            current.gid != hit->gid || current.fid != hit->fid) {
+            rc = -ESTALE;
+            goto out;
+        }
+        *matched = (int)hit->index;
+    }
+out:
+    free(records);
+    return rc;
+}
+
+int piano_cancel_account(const struct vendor_ops *ops, uint64_t active)
+{
+    if (!active || !piano_provider_ready(ops))
+        return -ENODEV;
+    return status(ops->cancel(active));
+}
 
 static int parse_number(const char **cursor, int *out, bool allow_end)
 {
@@ -178,12 +294,13 @@ static int dispatch_locked(struct piano_session *s, const char *line, int *value
 
     bool next = !strncmp(line, "NEXT ", 5);
     bool enroll = !strncmp(line, "ENROLL ", 7);
-    if (!next && !enroll && strncmp(line, "VERIFY ", 7))
+    bool identify = !strncmp(line, "IDENTIFY ", 9);
+    if (!next && !enroll && !identify && strncmp(line, "VERIFY ", 7))
         return -EOPNOTSUPP;
-    const char *p = line + (next ? 4 : 6);
+    const char *p = line + (next ? 4 : identify ? 8 : 6);
     int uid, slot, end = -1;
     if (parse_number(&p, &uid, false) || parse_number(&p, &slot, false) ||
-        (next && parse_number(&p, &end, true)) || *p || (end >= 0 && end < slot))
+        ((next || identify) && parse_number(&p, &end, true)) || *p || (end >= 0 && end < slot))
         return -EINVAL;
     if (next) {
         struct enrollment record = {0};
@@ -207,14 +324,19 @@ static int dispatch_locked(struct piano_session *s, const char *line, int *value
     s->busy = true;
     s->cancelled = false;
     pthread_mutex_unlock(&s->lock);
-    int rc = enroll ? piano_enroll_account(ops, uid, slot, op)
-                    : piano_verify_account(ops, uid, slot, op);
+    int rc;
+    if (identify)
+        rc = identify_session(s, uid, slot, end, op, value);
+    else if (enroll)
+        rc = enroll_session(s, uid, slot, op);
+    else
+        rc = verify_session(s, uid, slot, op);
     pthread_mutex_lock(&s->lock);
     s->active = 0;
     s->busy = false;
-    if (s->cancelled && !enroll)
+    if (s->cancelled)
         return -ECANCELED;
-    if (!enroll && (rc == 0 || rc == 1)) {
+    if (!enroll && !identify && (rc == 0 || rc == 1)) {
         *value = rc;
         return 0;
     }
