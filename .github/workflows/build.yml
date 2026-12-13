@@ -64,7 +64,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.PIANO_ROOT }}/inputs/piano-kernel-7.4.0-rc3-piano9.tar.gz
+            ${{ env.PIANO_ROOT }}/inputs/piano-kernel-7.4.0-rc4-piano9.tar.gz
             ${{ env.PIANO_ROOT }}/inputs/piano-local-firmware_0.7+os3.0.303.0_all.deb
             ${{ env.PIANO_ROOT }}/inputs/piano-npu-firmware_0.1+git20261112.e1f7593-5_all.deb
             ${{ env.PIANO_ROOT }}/inputs/boot-ram-maintenance.img
