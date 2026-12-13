@@ -110,16 +110,7 @@ release_asset "$INPUT_TAG" "$INPUT_REPO" \
     "$(cfg inputs.boot_ram.asset)" "$(cfg inputs.boot_ram.sha256)"
 
 KERNEL_TAR="$INPUTS/$(cfg kernel.asset)"
-if [ ! -f "$INPUTS/kernel/kernel-release" ] || \
-   [ "$(tr -d '[:space:]' < "$INPUTS/kernel/kernel-release")" != "$(cfg kernel.release)" ]; then
-    echo "== unpacking kernel $(cfg kernel.release)"
-    rm -rf "$INPUTS/kernel"
-    mkdir -p "$INPUTS/kernel"
-    tar -xzf "$KERNEL_TAR" -C "$INPUTS/kernel"
-fi
-[ "$(tr -d '[:space:]' < "$INPUTS/kernel/kernel-release")" = "$(cfg kernel.release)" ] || {
-    echo "kernel-release mismatch" >&2; exit 1; }
-echo "== kernel $(cfg kernel.release) ok"
+bash "$PROJECT/scripts/stage-kernel.sh" "$KERNEL_TAR" "$(cfg kernel.sha256)" "$(cfg kernel.release)" "$INPUTS"
 
 if [ ! -f "$INPUTS/firmware/usr/lib/firmware/.fetched" ]; then
     echo "== unpacking firmware debs"

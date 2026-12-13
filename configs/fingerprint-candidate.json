@@ -1,0 +1,10 @@
+{
+  "release": "7.4.0-rc4-piano9",
+  "asset": "piano-fingerprint-kernel-7.4.0-rc4-piano9.tar.gz",
+  "sha256": "b450296f1013efa6e60fe0c54167e208cc712babd38f8150d67bfc1aaca4f925",
+  "upstream": "Linux v7.4-rc4",
+  "piano_patch_commit": "1c21cb9895d69c1c5e83ceae68952fedf522644a",
+  "repo": "dongyanchen-dev/piano-kylin",
+  "tag": "fingerprint-7.4.0-rc4-piano9-b49095377532-recovery",
+  "origin": "dongyanchen-dev/piano-kylin run 49095377532, cc3f4a62a86a8d5b651ea7d6694ef8f2aee92c7b"
+}
