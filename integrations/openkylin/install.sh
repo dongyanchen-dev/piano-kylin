@@ -15,6 +15,8 @@ if [ ! -s "$source_so" ]; then
     echo "缺少构建产物: $source_so" >&2
     exit 1
 fi
+
+install -d -m 0755 /etc/biometric-auth /usr/lib/biometric-authentication/drivers
 if ! grep -qx '\[piano_goodix\]' "$conf" 2>/dev/null; then
     backup="$conf.bak-piano-$(date +%Y%m%d%H%M%S)"
     [ ! -f "$conf" ] || cp -a "$conf" "$backup"
