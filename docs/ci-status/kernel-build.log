@@ -1,0 +1,27 @@
+===== kernel run 49058513686 =====
+build	Publish kernel release	﻿2026-12-13T03:56:38.1813251Z ##[group]Run set -e
+build	Publish kernel release	2026-12-13T03:56:38.1813588Z ^[[36;1mset -e^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1813777Z ^[[36;1mcd out^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1814032Z ^[[36;1mKREL=$(tr -d '[:space:]' < kernel-release)^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1814689Z ^[[36;1mTARBALL="piano-kernel-$KREL.tar.gz"^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1815120Z ^[[36;1mtar -czf "$TARBALL" Image kernel-release config modules kernel-build-manifest.json^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1815565Z ^[[36;1msha256sum "$TARBALL" > "$TARBALL.sha256"^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1815872Z ^[[36;1mTAG="kernel-$KREL-b${GITHUB_RUN_NUMBER}"^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1816342Z ^[[36;1mgh release create "$TAG" \^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1816608Z ^[[36;1m  --repo "$GITHUB_REPOSITORY" \^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1816875Z ^[[36;1m  --target "$GITHUB_SHA" \^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1817189Z ^[[36;1m  --title "piano kernel $KREL (build $GITHUB_RUN_NUMBER)" \^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1817672Z ^[[36;1m  --notes "Kernel $KREL built from ${GITHUB_SHA}. Hardware validation: NOT_PERFORMED." \^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1818101Z ^[[36;1m  "$TARBALL" "$TARBALL.sha256"^[[0m
+build	Publish kernel release	2026-12-13T03:56:38.1848723Z shell: /usr/bin/bash -e {0}
+build	Publish kernel release	2026-12-13T03:56:38.1849009Z env:
+build	Publish kernel release	2026-12-13T03:56:38.1849189Z   KVER: v7.4-rc4
+build	Publish kernel release	2026-12-13T03:56:38.1849476Z   PIANO_SRC: https://github.com/yzddmr6/linux-sm8750-piano.git
+build	Publish kernel release	2026-12-13T03:56:38.1849838Z   PIANO_REF: 1c21cb9895d69c1c5e83ceae68952fedf522644a
+build	Publish kernel release	2026-12-13T03:56:38.1850159Z   PIANO_BASE: 7475ea8b58616b33c04afb976cf0fbaad9dd63fb
+build	Publish kernel release	2026-12-13T03:56:38.1850446Z   KBUILD: -j$(nproc) LLVM=1
+build	Publish kernel release	2026-12-13T03:56:38.1850665Z   LOCALVERSION: 
+build	Publish kernel release	2026-12-13T03:56:38.1854031Z   GH_TOKEN: ***
+build	Publish kernel release	2026-12-13T03:56:38.1854226Z ##[endgroup]
+build	Publish kernel release	2026-12-13T03:56:43.9547178Z HTTP 403: Resource not accessible by integration (https://api.github.com/repos/dongyanchen-dev/piano-kylin/releases)
+build	Publish kernel release	2026-12-13T03:56:43.9593353Z ##[error]Process completed with exit code 1.
