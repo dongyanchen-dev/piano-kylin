@@ -1,5 +1,6 @@
-source=c55041182ed6130de68c5a287efe6a6fe9972bb8 run=49096761468
+source=9ac9fe596b017fd6c64186c83f2becdd35711b20 run=49097183435
 ===== adapter.log =====
+curl: (28) Failed to connect to archive.openkylin.top port 443: Connection timed out
 headers.deb: OK
 libbiometric structure and API checks passed
 ARM64 offline adapter: enrollment 200, verify 300/301/302/303/304 and close ordering passed
