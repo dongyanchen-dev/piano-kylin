@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - .github/workflows/kernel-diagnostics.yml
+  workflow_run:
+    workflows: [kernel]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
     inputs:
       run_id:
         description: kernel workflow run to inspect
         required: true
-        default: '49058513686'
+        default: '49094163695'
 
 permissions:
   actions: read
@@ -22,6 +26,7 @@ concurrency:
 
 jobs:
   capture:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -32,10 +37,12 @@ jobs:
       - name: Capture failed kernel log
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.inputs.run_id || '49058513686' }}
+          RUN_ID: ${{ github.event.workflow_run.id || github.event.inputs.run_id || '49094163695' }}
         run: |
           set -euo pipefail
           mkdir -p docs/ci-status
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json workflowName --jq .workflowName)" = kernel
           out=docs/ci-status/kernel-build.log
           {
             printf '===== kernel run %s =====\n' "$RUN_ID"
@@ -44,15 +51,6 @@ jobs:
             -e 's/(gh[pousr]_[A-Za-z0-9_]+)/[REDACTED]/g' \
             -e 's/(github_pat_[A-Za-z0-9_]+)/[REDACTED]/g' \
             | tail -n 1200 > "$out"
-          if [ "$(wc -l < "$out")" -le 2 ]; then
-            {
-              printf '===== kernel run %s (all logs) =====\n' "$RUN_ID"
-              gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log 2>&1 || true
-            } | sed -E \
-              -e 's/(gh[pousr]_[A-Za-z0-9_]+)/[REDACTED]/g' \
-              -e 's/(github_pat_[A-Za-z0-9_]+)/[REDACTED]/g' \
-              | tail -n 1200 > "$out"
-          fi
           test -s "$out"
           cat "$out"
           git config user.name 'github-actions[bot]'
