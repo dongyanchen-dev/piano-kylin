@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'integrations/openkylin/**'
+      - 'tests/test_piano_smcinvoke.py'
+      - 'kernel/smcinvoke-direct/smcinvoke.c'
       - '.github/workflows/openkylin-fingerprint.yml'
   workflow_dispatch:
 
@@ -21,7 +23,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang binutils pkg-config libglib2.0-dev libusb-1.0-0-dev libsqlite3-dev
+            clang libclang-rt-dev binutils pkg-config libglib2.0-dev libusb-1.0-0-dev libsqlite3-dev
+
+      - name: Verify client and AppLoader reply handling without hardware
+        run: python3 tests/test_piano_smcinvoke.py
 
       - name: Fetch pinned OpenKylin biometric headers
         shell: bash
