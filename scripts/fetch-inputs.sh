@@ -3,14 +3,14 @@
 #
 # Local:  GH_TOKEN=... bash scripts/fetch-inputs.sh
 # CI:     runs with GH_TOKEN=${{ github.token }} so release assets come from
-#         the private dongyanchen-dev/piano-kylin release.
+#         the private dongyanchen-dev/piano-kylin releases.
 set -euo pipefail
 
 PROJECT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 CONFIG="$PROJECT/configs/piano.json"
 INPUTS=${INPUTS:-"$PROJECT/inputs"}
-REPO=${GITHUB_REPOSITORY:-dongyanchen-dev/piano-kylin}
-KERNEL_TAG=kernel-7.4.0-rc3-piano9
+INPUT_REPO=${INPUT_REPO:-${GITHUB_REPOSITORY:-dongyanchen-dev/piano-kylin}}
+INPUT_TAG=${INPUT_TAG:-kernel-7.4.0-rc3-piano9}
 GH=${GH:-gh}
 
 mkdir -p "$INPUTS"
@@ -24,6 +24,9 @@ for key in sys.argv[2].split('.'):
 print(value)
 PY
 }
+
+KERNEL_TAG=$(cfg kernel.tag)
+KERNEL_REPO=$(cfg kernel.repo)
 
 verify() {
     local file=$1 sha=$2
@@ -44,22 +47,15 @@ download() {
     verify "$out" "$sha" || { echo "sha256 mismatch: $out" >&2; exit 1; }
 }
 
-release_asset_nosha() {
-    local asset=$1
-    if [ -s "$INPUTS/$asset" ]; then
-        return
-    fi
-    "$GH" release download "$KERNEL_TAG" -R "$REPO" -p "$asset" -D "$INPUTS" --clobber
-}
-
 release_asset() {
-    local asset=$1 sha=$2
+    local tag=$1 repo=$2 asset=$3 sha=$4
+
     if verify "$INPUTS/$asset" "$sha"; then
         echo "== $asset: already present"
         return
     fi
-    echo "== release asset $KERNEL_TAG/$asset"
-    "$GH" release download "$KERNEL_TAG" -R "$REPO" -p "$asset" -D "$INPUTS" --clobber
+    echo "== release asset $repo@$tag/$asset"
+    "$GH" release download "$tag" -R "$repo" -p "$asset" -D "$INPUTS" --clobber
     verify "$INPUTS/$asset" "$sha" || { echo "sha256 mismatch: $asset" >&2; exit 1; }
 }
 
@@ -76,8 +72,8 @@ if ! verify "$ISO" "$ISO_SHA"; then
     # small parts can be re-uploaded without restarting the whole ISO.
     from_release=0
     if command -v "$GH" >/dev/null 2>&1; then
-        echo "== ISO parts in $KERNEL_TAG (if any)"
-        if "$GH" release download "$KERNEL_TAG" -R "$REPO" \
+        echo "== ISO parts in $INPUT_REPO@$INPUT_TAG (if any)"
+        if "$GH" release download "$INPUT_TAG" -R "$INPUT_REPO" \
                 -p 'kylin.iso.part-*' -D "$INPUTS" --clobber 2>/dev/null; then
             from_release=1
         fi
@@ -104,15 +100,19 @@ fi
 echo "== Kylin ISO ok ($(stat -c %s "$ISO") bytes)"
 
 # ------------------------------------------------------------- kernel + deb
-release_asset "$(cfg kernel.asset)" "$(cfg kernel.sha256)"
-release_asset "$(cfg inputs.firmware.asset)" "$(cfg inputs.firmware.sha256)"
-release_asset "$(cfg inputs.npu_firmware.asset)" "$(cfg inputs.npu_firmware.sha256)"
-release_asset "$(cfg inputs.boot_ram.asset)" "$(cfg inputs.boot_ram.sha256)"
+release_asset "$KERNEL_TAG" "$KERNEL_REPO" \
+    "$(cfg kernel.asset)" "$(cfg kernel.sha256)"
+release_asset "$INPUT_TAG" "$INPUT_REPO" \
+    "$(cfg inputs.firmware.asset)" "$(cfg inputs.firmware.sha256)"
+release_asset "$INPUT_TAG" "$INPUT_REPO" \
+    "$(cfg inputs.npu_firmware.asset)" "$(cfg inputs.npu_firmware.sha256)"
+release_asset "$INPUT_TAG" "$INPUT_REPO" \
+    "$(cfg inputs.boot_ram.asset)" "$(cfg inputs.boot_ram.sha256)"
 
 KERNEL_TAR="$INPUTS/$(cfg kernel.asset)"
 if [ ! -f "$INPUTS/kernel/kernel-release" ] || \
    [ "$(tr -d '[:space:]' < "$INPUTS/kernel/kernel-release")" != "$(cfg kernel.release)" ]; then
-    echo "== unpacking kernel"
+    echo "== unpacking kernel $(cfg kernel.release)"
     rm -rf "$INPUTS/kernel"
     mkdir -p "$INPUTS/kernel"
     tar -xzf "$KERNEL_TAR" -C "$INPUTS/kernel"
