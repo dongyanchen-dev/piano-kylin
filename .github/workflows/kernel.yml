@@ -1,0 +1,312 @@
+name: kernel
+# Build the piano kernel from the unified Kylin repository.
+on:
+  push:
+    branches: [main]
+    paths:
+      - kernel/patches/**
+      - tools/apply-gpu-reclaim-fixes.py
+      - .github/workflows/kernel.yml
+  workflow_dispatch:
+    inputs:
+      kver:
+        description: upstream tag the piano patches are rebased onto
+        default: v7.4-rc4
+        required: true
+      piano_ref:
+        description: piano patch source (tag/branch/commit of linux-sm8750-piano)
+        default: 1c21cb9895d69c1c5e83ceae68952fedf522644a
+        required: true
+      fast_only:
+        description: 'Image + dtb only, no modules'
+        type: boolean
+        default: false
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  KVER: ${{ github.event.inputs.kver || 'v7.4-rc4' }}
+  PIANO_SRC: https://github.com/yzddmr6/linux-sm8750-piano.git
+  PIANO_REF: ${{ github.event.inputs.piano_ref || '1c21cb9895d69c1c5e83ceae68952fedf522644a' }}
+  PIANO_BASE: 7475ea8b58616b33c04afb976cf0fbaad9dd63fb
+  KBUILD: '-j$(nproc) LLVM=1'
+  LOCALVERSION: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test GPU patch application guards
+        run: python3 -m unittest discover -s tests -p test_gpu_reclaim_fixes.py -v
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            lz4 xz-utils zstd cpio kmod ccache python3 git clang lld llvm
+          clang --version | head -1
+          git --version
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-piano-${{ env.KVER }}-${{ env.PIANO_REF }}
+          restore-keys: |
+            ccache-piano-${{ env.KVER }}-
+            ccache-piano-
+
+      - name: Fetch the piano patch source
+        run: |
+          set -e
+          git init -q piano
+          cd piano
+          git remote add origin "$PIANO_SRC"
+          git fetch --depth 300 origin sm8750/v7.4-dev
+          if ! git cat-file -e "$PIANO_REF^{commit}" 2>/dev/null; then
+            git fetch --depth 300 origin "$PIANO_REF"
+          fi
+          git checkout -q "$PIANO_REF"
+          test "$(git rev-parse HEAD)" = "$PIANO_REF"
+          echo "piano tree at $(git rev-parse --short HEAD)"
+          grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL) =' Makefile | head -3
+          ls arch/arm64/configs/ | grep -E '^(piano|sm8750)'
+
+      - name: Rebase the piano patches onto the target baseline
+        run: |
+          set -euo pipefail
+          cd piano
+          git checkout -q -- . 2>/dev/null || true
+          git checkout -q -B ci-replay
+          test "$(git rev-parse HEAD)" = "$PIANO_REF"
+
+          UPSTREAM_MIRROR=https://github.com/gregkh/linux.git
+          if ! git rev-parse -q --verify "refs/tags/$KVER" >/dev/null; then
+            git fetch -q --depth 1 "$UPSTREAM_MIRROR" "refs/tags/$KVER:refs/tags/$KVER" || {
+              git fetch -q --depth 1 https://github.com/torvalds/linux.git \
+                "refs/tags/$KVER:refs/tags/$KVER"
+            }
+          fi
+          if ! git merge-base --is-ancestor "$PIANO_BASE" HEAD 2>/dev/null; then
+            for n in 600 1200 2400; do
+              git fetch -q --deepen $n origin 2>/dev/null || true
+              git merge-base --is-ancestor "$PIANO_BASE" HEAD 2>/dev/null && break
+            done
+          fi
+          git merge-base --is-ancestor "$PIANO_BASE" HEAD
+          if ! git -c user.name=ci -c user.email=ci@local \
+               rebase -X theirs --onto "refs/tags/$KVER" "$PIANO_BASE" ci-replay 2>&1 | tail -40; then
+            git status --short | head -40
+            git rebase --abort || true
+            exit 1
+          fi
+
+          CHG="drivers/power/supply"
+          CHG_FILES=$(git diff-tree --no-commit-id --name-only -r \
+            "$PIANO_BASE" "$PIANO_REF" -- \
+            "$CHG" drivers/soc/qcom/pmic_glink.c include/linux/soc/qcom/pmic_glink.h |
+            grep -E '^drivers/power/supply/(Kconfig|Makefile|qcom_battmgr\.c|qcom_smb[bx]\.c|bq27xxx_battery(_test)?\.c|erhai_|xiaomi_mca|sc8541|sc8547|sc96231|cps8601|ufcs/)|^drivers/soc/qcom/pmic_glink\.c$|^include/linux/soc/qcom/pmic_glink\.h$')
+          [ -n "$CHG_FILES" ]
+          echo "$CHG_FILES" | while IFS= read -r path; do
+            git checkout "$PIANO_REF" -- "$path"
+          done
+          for src in $(echo "$CHG_FILES" | grep '\.c$'); do
+            if grep -qE '(devm_)?iio_(channel_get|read_channel_processed)' "$src" &&
+               ! grep -q 'MODULE_IMPORT_NS("IIO_CONSUMER")' "$src"; then
+              awk 'BEGIN{done=0}
+                   !done && /^MODULE_LICENSE\(/ {
+                     print "MODULE_IMPORT_NS(\"IIO_CONSUMER\");"; done=1
+                   }
+                   { print }' "$src" > "$src.iio-tmp" && mv "$src.iio-tmp" "$src"
+            fi
+          done
+          git checkout "refs/tags/$KVER" -- Makefile
+          grep -q 'void pmic_glink_client_neuter' drivers/soc/qcom/pmic_glink.c
+          grep -q 'pmic_glink_client_neuter' include/linux/soc/qcom/pmic_glink.h
+
+      - name: Apply the pinned GPU reclaim and fence fixes
+        run: python3 tools/apply-gpu-reclaim-fixes.py --kernel-tree piano --report out/gpu-reclaim-fixes.json
+
+      - name: Patch the GPU chip id reported to userspace
+        run: |
+          cd piano
+          python3 - <<'PYPATCH'
+          import sys
+          path = "drivers/gpu/drm/msm/adreno/adreno_gpu.c"
+          lines = open(path).read().splitlines(True)
+          keep = [l for l in lines if "speedbin) << 32" not in l]
+          removed = len(lines) - len(keep)
+          if removed != 1:
+              sys.exit(f"expected exactly one speedbin shift line, removed {removed}")
+          open(path, "w").writelines(keep)
+          PYPATCH
+
+      - name: Prepare source tree and apply board fixes
+        run: |
+          set -euo pipefail
+          mv piano linux
+          cd linux
+          rm -f .scmversion
+          for p in ../kernel/patches/001*.patch ../kernel/patches/002*.patch; do
+            [ -f "$p" ] || continue
+            echo "applying $(basename "$p")"
+            patch -p1 --forward --no-backup-if-mismatch -i "$p"
+          done
+          git diff --stat | tail -12
+
+      - name: Merge kernel config
+        run: |
+          set -euo pipefail
+          cd linux
+          make LLVM=1 defconfig
+          FRAGS=()
+          for name in sm8750-netfilter.config \
+                      sm8750-peripherals.config \
+                      sm8750-waydroid.config \
+                      sm8750-snap.config \
+                      sm8750-virt.config \
+                      piano-diagnostic.config \
+                      piano-desktop-diag.config \
+                      piano-persistent.config \
+                      piano-release.config; do
+            [ -f "arch/arm64/configs/$name" ] || {
+              echo "::error::required config fragment missing: $name"
+              exit 1
+            }
+            FRAGS+=("arch/arm64/configs/$name")
+          done
+          scripts/kconfig/merge_config.sh -m -O . .config "${FRAGS[@]}"
+          cp ../kernel/configs/kylin.config ../kali.config
+          scripts/kconfig/merge_config.sh -m -O . .config ../kali.config
+          make LLVM=1 olddefconfig
+          rm -f .scmversion
+
+      - name: Verify the hardware stack
+        run: |
+          cd linux
+          fail=0
+          check() {
+            sym="$1"; expected="$2"; why="$3"
+            if grep -qx "# ${sym} is not set" .config; then
+              val=n
+            else
+              val=$(grep -E "^${sym}=" .config | cut -d= -f2 || true)
+              val=${val:-missing}
+            fi
+            if [ "$val" != "$expected" ]; then
+              echo "::error::$sym expected =$expected, got ${val:-missing} ($why)"
+              fail=1
+            else
+              printf '  %-40s %s\n' "$sym" "$val"
+            fi
+          }
+          check CONFIG_DRM_MSM y "display controller built in"
+          check CONFIG_DRM_PANEL_NOVATEK_NT36532 y "p81 panel built in"
+          check CONFIG_BACKLIGHT_KTZ8866 y "backlight built in"
+          check CONFIG_SM_DISPCC_8750 y "display clocks built in"
+          check CONFIG_TOUCHSCREEN_NT36532E_THP y "touch built in"
+          check CONFIG_QRTR y "AF_QIPCRTR built in"
+          check CONFIG_QCOM_Q6V5_PAS y "ADSP built in"
+          check CONFIG_QCOM_PMIC_GLINK y "PMIC glink built in"
+          check CONFIG_LOCALVERSION '"-piano9"' "module ABI"
+          exit $fail
+
+      - name: Verify GPU fixes survived
+        run: python3 tools/apply-gpu-reclaim-fixes.py --kernel-tree linux --verify-only
+
+      - name: Build Image, DTB and modules
+        env:
+          CCACHE_DIR: ~/.ccache
+        run: |
+          set -euo pipefail
+          cd linux
+          M="make CC='ccache clang' LLVM=1 -j$(nproc)"
+          if [ "${{ github.event.inputs.fast_only }}" = "true" ]; then
+            sh -c "$M Image dtbs"
+          else
+            sh -c "$M Image dtbs modules"
+          fi
+          mkdir -p ../out/modules
+          cp arch/arm64/boot/Image ../out/
+          make -s LLVM=1 kernelrelease > ../out/kernel-release
+          KREL=$(cat ../out/kernel-release)
+          make -s LLVM=1 modules_prepare
+          cp .config ../out/config
+          DTB=arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano-desktop.dtb
+          [ -f "$DTB" ] || DTB=$(ls arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano*.dtb | head -1)
+          cp "$DTB" ../out/$(basename "$DTB")
+          cp "$DTB" ../out/sm8750-piano.dtb
+          if [ "${{ github.event.inputs.fast_only }}" != "true" ]; then
+            make LLVM=1 modules_install INSTALL_MOD_PATH=../out/modules INSTALL_MOD_STRIP=1
+            find ../out/modules -type l -delete
+          fi
+          cat ../out/kernel-release
+
+      - name: Record kernel inputs and hashes
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          out = pathlib.Path('out')
+          release = (out / 'kernel-release').read_text().strip()
+          if not release.endswith('-piano9'):
+              raise SystemExit(f'Unexpected kernel ABI: {release}')
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          def revision(ref):
+              return subprocess.check_output(
+                  ['git', '-C', 'linux', 'rev-parse', ref], text=True).strip()
+          report = json.loads((out / 'gpu-reclaim-fixes.json').read_text())
+          if not report['source_verified']:
+              raise SystemExit('GPU source verification did not complete')
+          record = {
+              'version': 1, 'kernel_release': release,
+              'pipeline_commit': os.environ['GITHUB_SHA'],
+              'upstream_tag': os.environ['KVER'],
+              'upstream_commit': revision('refs/tags/' + os.environ['KVER'] + '^{commit}'),
+              'piano_source_commit': os.environ['PIANO_REF'],
+              'prepared_source_head': revision('HEAD'),
+              'gpu_fixes': report['patches'],
+              'sha256': {name: digest(out / name) for name in
+                         ('Image', 'config', 'sm8750-piano.dtb')},
+              'hardware_validation': 'NOT_PERFORMED',
+          }
+          (out / 'kernel-build-manifest.json').write_text(json.dumps(record, indent=2) + '\n')
+          print(json.dumps(record, indent=2))
+          PY
+
+      - name: Publish kernel release
+        if: always() && hashFiles('out/Image') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd out
+          KREL=$(tr -d '[:space:]' < kernel-release)
+          TARBALL="piano-kernel-$KREL.tar.gz"
+          tar -czf "$TARBALL" Image kernel-release config modules kernel-build-manifest.json
+          sha256sum "$TARBALL" > "$TARBALL.sha256"
+          TAG="kernel-$KREL-b${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "piano kernel $KREL (build $GITHUB_RUN_NUMBER)" \
+            --notes "Kernel $KREL built from ${GITHUB_SHA}. Hardware validation: NOT_PERFORMED." \
+            "$TARBALL" "$TARBALL.sha256"
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: always() && hashFiles('out/Image') != ''
+        with:
+          name: kernel-${{ env.KVER }}-piano
+          path: out/
+          if-no-files-found: warn
+          retention-days: 3
