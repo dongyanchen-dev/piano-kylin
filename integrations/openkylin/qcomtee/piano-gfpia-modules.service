@@ -1,0 +1,14 @@
+[Unit]
+Description=Piano gfpia hardware modules (DT overlay + xiaomi-fp-uio)
+DefaultDependencies=no
+After=local-fs.target
+Before=piano-gfpia-supplicant.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/sbin/insmod /opt/piano-gfpia/piano_fp_overlay_uio.ko
+ExecStart=/sbin/insmod /opt/piano-gfpia/xiaomi-fp-uio.ko
+
+[Install]
+WantedBy=sysinit.target

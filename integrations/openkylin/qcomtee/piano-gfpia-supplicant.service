@@ -1,0 +1,13 @@
+[Unit]
+Description=Piano gfpia qcomtee supplicant
+After=piano-gfpia-modules.service
+Before=biometric-authentication.service
+
+[Service]
+Type=simple
+ExecStart=/opt/piano-gfpia/qcomtee-fs-supplicant --state-root /var/lib/xiaomi-fingerprint
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
